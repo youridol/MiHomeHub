@@ -198,9 +198,7 @@ public sealed class MideaDiscoveredItem
 
     public MideaDiscovered Discovered { get; }
 
-    public string DisplayLine => string.IsNullOrWhiteSpace(Discovered.Model)
-        ? $"类型 0x{Discovered.Type:X} · 端口 {Discovered.Port}"
-        : $"{Discovered.Model} · 类型 0x{Discovered.Type:X}";
+    public string DisplayLine => $"{Discovered.TypeName} · 型号 {(string.IsNullOrWhiteSpace(Discovered.Model) ? "—" : Discovered.Model)}";
 
-    public string SubLine => $"{Discovered.Ip}:{Discovered.Port} · id {Discovered.DeviceId} · 协议 v{Discovered.Protocol}";
+    public string SubLine => $"{Discovered.Ip}:{Discovered.Port} · ID {Discovered.DeviceId} · SN {Discovered.Sn} · 协议 v{Discovered.Protocol}";
 }

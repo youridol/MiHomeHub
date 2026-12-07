@@ -13,7 +13,11 @@ using System.Threading.Tasks;
 namespace MiHomeHub.Services.Plugins.Midea;
 
 /// <summary>UDP 发现到的一台美的设备。</summary>
-public sealed record MideaDiscovered(long DeviceId, int Type, string Ip, int Port, string Model, string Sn, int Protocol);
+public sealed record MideaDiscovered(long DeviceId, int Type, string Ip, int Port, string Model, string Sn, int Protocol)
+{
+    /// <summary>产品类型名（空调 / 冰箱 / 风扇…），取自 MideaDeviceCatalog。</summary>
+    public string TypeName => MideaDeviceCatalog.TypeName(Type);
+}
 
 /// <summary>局域网 UDP 广播发现：向每个私有网段广播地址的 6445 / 20086 端口发探测包并解析回包。</summary>
 internal static class MideaDiscovery
@@ -131,8 +135,8 @@ internal static class MideaDiscovery
             if (parts.Length < 2) return null;
             var deviceType = Convert.ToInt32(parts[1], 16);
             var port = Bytes2Port(reply, 4);
-            var model = System.Text.Encoding.UTF8.GetString(reply, 17, 8).TrimEnd('\0', ' ');
-            var sn = System.Text.Encoding.UTF8.GetString(reply, 8, 32);
+            var model = Sanitize(System.Text.Encoding.UTF8.GetString(reply, 17, 8));
+            var sn = Sanitize(System.Text.Encoding.UTF8.GetString(reply, 8, 32));
 
             return new MideaDiscovered(deviceId, deviceType, sourceIp, port, model, sn, protocol);
         }
@@ -145,6 +149,19 @@ internal static class MideaDiscovery
     private static int Bytes2Port(byte[] b, int offset)
     {
         return b[offset] | (b[offset + 1] << 8) | (b[offset + 2] << 16) | (b[offset + 3] << 24);
+    }
+
+    /// <summary>把 SN / 型号里的非可打印字符与首尾空白清掉，避免读到乱码字节。</summary>
+    private static string Sanitize(string s)
+    {
+        var chars = new System.Text.StringBuilder(s.Length);
+        foreach (var ch in s)
+        {
+            if (ch is '\0') break;
+            if (char.IsControl(ch)) continue;
+            chars.Append(ch);
+        }
+        return chars.ToString().Trim();
     }
 
     /// <summary>

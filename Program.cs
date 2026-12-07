@@ -30,6 +30,26 @@ internal sealed class Program
         // 「卡死 / 闪退」，没有现场信息就无从定位。这里尽量早挂上，连启动期异常一起收。
         Services.RuntimeDiagnostics.Install();
 
+        // 美的局域网发现自检（只读）：UDP 广播发现，落一条解析字段日志后退出，用来核对字段是否准确。
+        if (Array.Exists(args, a => a.Equals("--midea-scan", StringComparison.OrdinalIgnoreCase)))
+        {
+            try
+            {
+                var list = Services.Plugins.Midea.MideaDiscovery.DiscoverAsync(6000).GetAwaiter().GetResult();
+                var sb = new System.Text.StringBuilder();
+                sb.AppendLine($"found {list.Count} @ {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                foreach (var d in list)
+                    sb.AppendLine($"id={d.DeviceId} type=0x{d.Type:X2} ip={d.Ip} port={d.Port} model='{d.Model}' sn='{d.Sn}' proto={d.Protocol}");
+                System.IO.Directory.CreateDirectory(AppPaths.Dir);
+                System.IO.File.WriteAllText(System.IO.Path.Combine(AppPaths.Dir, "midea-scan.log"), sb.ToString());
+            }
+            catch (Exception ex)
+            {
+                try { System.IO.File.WriteAllText(System.IO.Path.Combine(AppPaths.Dir, "midea-scan.log"), "ERR " + ex); } catch { }
+            }
+            return;
+        }
+
         // 多路同时解码自检（只读）：三路一起解，看哪一路黑屏 / 闪黑。
         var clm = Array.FindIndex(args, a => a.Equals("--camera-live-multi", StringComparison.OrdinalIgnoreCase));
         if (clm >= 0)

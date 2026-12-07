@@ -48,7 +48,49 @@ public sealed class MideaPlugin : IPlugin
         if (_running) return Task.CompletedTask;
         _running = true;
         Rebuild();
+        // 启动即后台自动发现，把本地美的设备并入配置 / 主页。
+        _ = AutoDiscoverAsync();
         return Task.CompletedTask;
+    }
+
+    /// <summary>后台 UDP 发现本地美的设备，去重后自动写进配置并重建（设备随即出现在主页对应房间）。</summary>
+    public async Task AutoDiscoverAsync()
+    {
+        var ct = _cts?.Token ?? CancellationToken.None;
+        try
+        {
+            var found = await MideaDiscovery.DiscoverAsync(5000, ct);
+            if (found.Count == 0) return;
+            var changed = false;
+            foreach (var d in found)
+            {
+                var dup = _config.MideaDevices.Any(c =>
+                    (d.DeviceId != 0 && c.DeviceId == d.DeviceId)
+                    || (string.Equals(c.Ip, d.Ip, StringComparison.Ordinal) && c.Type == d.Type));
+                if (dup) continue;
+                _config.MideaDevices.Add(new MideaDeviceConfig
+                {
+                    Name = "",
+                    Ip = d.Ip,
+                    Port = d.Port,
+                    Type = d.Type,
+                    Model = d.Model,
+                    DeviceId = d.DeviceId,
+                    Protocol = d.Protocol,
+                    Room = "美的设备",
+                });
+                changed = true;
+            }
+            if (changed)
+            {
+                PluginConfigStore.Save(_config);
+                if (_running) Rebuild();
+            }
+        }
+        catch
+        {
+            // 发现失败不影响手动配置的设备
+        }
     }
 
     public Task StopAsync()
@@ -71,7 +113,7 @@ public sealed class MideaPlugin : IPlugin
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
 
-        foreach (var cfg in _config.MideaDevices.Where(d => d.IsComplete))
+        foreach (var cfg in _config.MideaDevices.Where(d => !string.IsNullOrWhiteSpace(d.Ip)))
         {
             var client = new MideaAirConditioner(cfg);
             var entity = new PluginAcEntity { Id = cfg.Id, PluginId = Id, Name = DisplayName(cfg) };
@@ -80,7 +122,8 @@ public sealed class MideaPlugin : IPlugin
             _clients.Add(client);
             _entities.Add(entity);
             _devices.Add(device);
-            _ = Task.Run(() => client.RunAsync(token), token);
+            // 缺 Token/Key 的设备也先建出来上主页（离线、可后续补填）；配全了才真正连。
+            if (cfg.IsComplete) _ = Task.Run(() => client.RunAsync(token), token);
         }
 
         if (_running)

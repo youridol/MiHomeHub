@@ -975,6 +975,7 @@ public partial class MainViewModel : ObservableObject
             try
             {
                 RebuildVisibleDevices();
+                RebuildRooms();
                 ApplyFilter();
                 RebuildHomeGroups();
                 UpdateStats();

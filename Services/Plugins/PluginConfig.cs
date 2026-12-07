@@ -51,8 +51,8 @@ public sealed class PluginsConfig
 
     public int Version { get; set; } = CurrentVersion;
 
-    /// <summary>美的空调插件是否启用。</summary>
-    public bool MideaEnabled { get; set; }
+    /// <summary>美的空调插件是否启用（默认开启：启动即自动发现本地美的设备）。</summary>
+    public bool MideaEnabled { get; set; } = true;
 
     public List<MideaDeviceConfig> MideaDevices { get; set; } = new();
 }
