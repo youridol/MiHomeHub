@@ -31,6 +31,9 @@ public sealed class MideaDeviceConfig
 
     public string Model { get; set; } = "";
 
+    /// <summary>所在房间：LAN 发现拿不到房间（来自美的账号云端），默认归到「美的设备」分组，可在配置里改。</summary>
+    public string Room { get; set; } = "美的设备";
+
     /// <summary>协议版本：3 = 8370 加密链路（主流），2 = 旧明文链路。</summary>
     public int Protocol { get; set; } = 3;
 

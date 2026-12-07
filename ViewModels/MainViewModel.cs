@@ -1,4 +1,4 @@
-﻿// Copyright (C) 2026 Feiyu
+// Copyright (C) 2026 Feiyu
 // SPDX-License-Identifier: GPL-3.0-only
 
 using System;
@@ -969,6 +969,22 @@ public partial class MainViewModel : ObservableObject
 
         // 启动后无感检查更新：24 小时内查过就跳过联网；缓存里的「有更新」由
         // NotifyCachedUpdate 在托盘就绪后补提示（构造函数里 NotifyUser 还没注入）。
+        // 插件设备增删 / 启停后，把它们并入上屏清单并重建（复用现有卡片 / 房间分组 / 桌面分区）。
+        Services.Plugins.PluginManager.Current.DevicesChanged += (_, _) => Dispatcher.UIThread.Post(() =>
+        {
+            try
+            {
+                RebuildVisibleDevices();
+                ApplyFilter();
+                RebuildHomeGroups();
+                UpdateStats();
+            }
+            catch
+            {
+                // 插件刷新失败不影响主流程
+            }
+        });
+
         if (UpdateService.ShouldAutoCheck()) _ = AutoCheckUpdateAsync();
     }
 
@@ -3111,6 +3127,16 @@ public partial class MainViewModel : ObservableObject
             if (HideSwitches && d.IsSwitchDevice) return false;
             return true;
         }).ToList();
+
+        // 插件设备并入上屏清单：复用现有设备卡 / 房间分组 / 抽屉空调面板 / 桌面分区；
+        // 只进 _visibleDevices（不写 _allDevices），云端设备缓存与统计口径不受影响。
+        var pluginDevices = Services.Plugins.PluginManager.Current.Devices;
+        if (pluginDevices.Count > 0)
+        {
+            var haveDids = new HashSet<string>(_visibleDevices.Select(d => d.Did), StringComparer.Ordinal);
+            foreach (var pd in pluginDevices)
+                if (!haveDids.Contains(pd.Did)) _visibleDevices.Add(pd);
+        }
 
         // 单独隐藏状态只认 did：设备实例换代（缓存上屏 / 刷新合并）后重新标一遍
         foreach (var d in _visibleDevices)
@@ -6784,4 +6810,3 @@ public partial class MainViewModel : ObservableObject
         LogText = next;
     }
 }
-

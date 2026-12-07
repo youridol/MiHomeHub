@@ -91,6 +91,10 @@
                             <TextBox Classes="Inp" Text="{Binding EditName, Mode=TwoWay}" Watermark="客厅空调" />
                         </StackPanel>
                         <StackPanel>
+                            <TextBlock Classes="Fld" Text="房间（用于首页分组，LAN 拿不到，默认「美的设备」）" />
+                            <TextBox Classes="Inp" Text="{Binding EditRoom, Mode=TwoWay}" Watermark="美的设备" />
+                        </StackPanel>
+                        <StackPanel>
                             <TextBlock Classes="Fld" Text="IP 地址" />
                             <TextBox Classes="Inp" Text="{Binding EditIp, Mode=TwoWay}" Watermark="192.168.1.50" />
                         </StackPanel>

@@ -7,18 +7,22 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using MiHomeHub.Models;
 
 namespace MiHomeHub.Services.Plugins.Midea;
 
 /// <summary>
-/// 美的空调局域网插件：读配置里的设备清单，逐台建 <see cref="MideaAirConditioner"/> 并轮询，
-/// 把状态映射成 <see cref="PluginAcEntity"/>。启用/停用与设备增删由 <see cref="PluginManager"/> 驱动。
+/// 美的空调局域网插件：读配置里的设备清单，逐台建 <see cref="MideaAirConditioner"/> 并轮询。
+/// 对外同时产出两种视图：
+/// - <see cref="Entities"/>（PluginAcEntity）：设置页「插件」区/专属插件分区的摘要；
+/// - <see cref="Devices"/>（MijiaDevice）：注入主设备清单，复用现有设备卡 / 房间分组 / 抽屉空调面板 / 桌面分区。
 /// </summary>
 public sealed class MideaPlugin : IPlugin
 {
     private readonly PluginsConfig _config;
     private readonly List<MideaAirConditioner> _clients = new();
     private readonly List<PluginEntity> _entities = new();
+    private readonly List<MijiaDevice> _devices = new();
     private CancellationTokenSource? _cts;
     private bool _running;
 
@@ -32,8 +36,12 @@ public sealed class MideaPlugin : IPlugin
     public bool IsRunning => _running;
     public IReadOnlyList<PluginEntity> Entities => _entities;
 
+    /// <summary>注入主设备清单的 MijiaDevice（复用现有卡片/房间/桌面组件）。</summary>
+    public IReadOnlyList<MijiaDevice> Devices => _devices;
+
     public event EventHandler? EntitiesChanged;
     public event EventHandler<PluginEntity>? EntityChanged;
+    public event EventHandler? DevicesChanged;
 
     public Task StartAsync()
     {
@@ -48,36 +56,38 @@ public sealed class MideaPlugin : IPlugin
         _running = false;
         Teardown();
         _entities.Clear();
+        _devices.Clear();
         EntitiesChanged?.Invoke(this, EventArgs.Empty);
+        DevicesChanged?.Invoke(this, EventArgs.Empty);
         return Task.CompletedTask;
     }
 
-    /// <summary>配置变更后重建全部客户端与实体（保持当前启用态）。</summary>
+    /// <summary>配置变更后重建全部客户端、实体与设备（保持当前启用态）。</summary>
     public void Rebuild()
     {
         Teardown();
         _entities.Clear();
+        _devices.Clear();
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
 
         foreach (var cfg in _config.MideaDevices.Where(d => d.IsComplete))
         {
             var client = new MideaAirConditioner(cfg);
-            var entity = new PluginAcEntity
-            {
-                Id = cfg.Id,
-                PluginId = Id,
-                Name = string.IsNullOrWhiteSpace(cfg.Name) ? cfg.Ip : cfg.Name,
-                FanRaw = 0x66,
-                TargetTemperature = 24,
-            };
-            Wire(client, entity);
+            var entity = new PluginAcEntity { Id = cfg.Id, PluginId = Id, Name = DisplayName(cfg) };
+            var device = BuildDevice(cfg, client);
+            Wire(client, entity, device);
             _clients.Add(client);
             _entities.Add(entity);
+            _devices.Add(device);
             _ = Task.Run(() => client.RunAsync(token), token);
         }
 
-        if (_running) EntitiesChanged?.Invoke(this, EventArgs.Empty);
+        if (_running)
+        {
+            EntitiesChanged?.Invoke(this, EventArgs.Empty);
+            DevicesChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void Teardown()
@@ -85,14 +95,43 @@ public sealed class MideaPlugin : IPlugin
         try { _cts?.Cancel(); } catch { }
         try { _cts?.Dispose(); } catch { }
         _cts = null;
-        foreach (var client in _clients)
-        {
-            client.Dispose();
-        }
+        foreach (var client in _clients) client.Dispose();
         _clients.Clear();
     }
 
-    private void Wire(MideaAirConditioner client, PluginAcEntity entity)
+    /// <summary>显示名：用户填了就用；否则「类型名 + 型号」。</summary>
+    private static string DisplayName(MideaDeviceConfig cfg)
+    {
+        if (!string.IsNullOrWhiteSpace(cfg.Name)) return cfg.Name.Trim();
+        var typeName = MideaDeviceCatalog.TypeName(cfg.Type);
+        var model = (cfg.Model ?? "").Trim();
+        return string.IsNullOrEmpty(model) ? typeName : $"{typeName} {model}";
+    }
+
+    /// <summary>把一条美的设备配置包成一个可复用现有界面组件的 MijiaDevice。</summary>
+    private static MijiaDevice BuildDevice(MideaDeviceConfig cfg, MideaAirConditioner client)
+    {
+        var device = new MijiaDevice
+        {
+            Did = "midea:" + cfg.Id,
+            Name = DisplayName(cfg),
+            Model = cfg.Model,
+            RoomName = string.IsNullOrWhiteSpace(cfg.Room) ? "美的设备" : cfg.Room.Trim(),
+            SpecType = MideaDeviceCatalog.SpecType(cfg.Type),
+            HasPower = MideaDeviceCatalog.HasPower(cfg.Type),
+            IsOnline = false,
+            AcTargetTemp = 26,
+            AcMode = 1,
+            AcFanLevel = 0,
+            IsPluginDevice = true,
+            Plugin = new DeviceController(client),
+        };
+        var schema = MideaDeviceCatalog.BuildAcSchema(cfg.Type);
+        if (schema is not null) device.AcSchema = schema;
+        return device;
+    }
+
+    private void Wire(MideaAirConditioner client, PluginAcEntity entity, MijiaDevice device)
     {
         entity.PowerSink = on => client.SetPowerAsync(on);
         entity.ModeSink = mode => client.SetModeAsync(mode);
@@ -104,13 +143,16 @@ public sealed class MideaPlugin : IPlugin
         {
             entity.Online = online;
             entity.NotifyState();
+            device.IsOnline = online;
             EntityChanged?.Invoke(this, entity);
         });
 
         client.StatusReceived += attrs => Post(() =>
         {
             ApplyStatus(entity, attrs);
+            ApplyStatusToDevice(device, attrs);
             entity.Online = true;
+            device.IsOnline = true;
             entity.NotifyState();
             EntityChanged?.Invoke(this, entity);
         });
@@ -127,9 +169,31 @@ public sealed class MideaPlugin : IPlugin
         if (a.TryGetValue("indoor_temperature", out v) && v is double it) e.IndoorTemperature = it;
     }
 
+    private static void ApplyStatusToDevice(MijiaDevice d, Dictionary<string, object> a)
+    {
+        if (a.TryGetValue("power", out var v) && v is bool p) d.IsOn = p;
+        if (a.TryGetValue("mode", out v) && v is int m) d.AcMode = m is >= 0 and <= 4 ? m : 0;
+        if (a.TryGetValue("target_temperature", out v) && v is double t) d.AcTargetTemp = t;
+        if (a.TryGetValue("fan_speed", out v) && v is int f) d.AcFanLevel = PluginAcEntity.FanRawToLevel(f);
+        if (a.TryGetValue("indoor_temperature", out v) && v is double it) d.TemperatureC = it;
+    }
+
     private static void Post(Action action)
     {
         if (Dispatcher.UIThread.CheckAccess()) action();
         else Dispatcher.UIThread.Post(action);
+    }
+
+    /// <summary>把 MijiaDevice 的空调动作路由回美的客户端的适配器。</summary>
+    private sealed class DeviceController : IPluginDeviceController
+    {
+        private readonly MideaAirConditioner _client;
+
+        public DeviceController(MideaAirConditioner client) => _client = client;
+
+        public Task SetPowerAsync(bool on) => _client.SetPowerAsync(on);
+        public Task SetModeAsync(int mode) => _client.SetModeAsync(mode);
+        public Task SetTargetAsync(double temp) => _client.SetTargetAsync(temp);
+        public Task SetFanLevelAsync(int level) => _client.SetFanAsync(PluginAcEntity.FanLevelToRaw(level));
     }
 }

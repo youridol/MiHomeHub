@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using MiHomeHub.Models;
 using MiHomeHub.Services.Plugins.Midea;
 
 namespace MiHomeHub.Services.Plugins;
@@ -24,10 +25,18 @@ public sealed class PluginManager
     {
         _config = PluginConfigStore.Load();
         Midea = new MideaPlugin(_config);
+        // 插件设备增删（启用/配置变更）后，通知主界面把它们并入上屏清单
+        Midea.DevicesChanged += (_, _) => DevicesChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>美的空调插件实例。</summary>
     public MideaPlugin Midea { get; }
+
+    /// <summary>美的插件当前产出的 MijiaDevice（供主设备清单注入）。</summary>
+    public IReadOnlyList<MijiaDevice> Devices => Midea.Devices;
+
+    /// <summary>插件设备集合变化（启停 / 增删设备）后触发，主界面据此重建上屏清单。</summary>
+    public event EventHandler? DevicesChanged;
 
     public PluginsConfig Config => _config;
 

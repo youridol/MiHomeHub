@@ -1266,6 +1266,30 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleDeviceAsync(MijiaDevice? device)
     {
+        // 插件设备（美的等）：电源动作路由回插件协议层，复用现有卡片交互。
+        if (device is { IsPluginDevice: true, Plugin: not null })
+        {
+            if (device.IsBusy) return;
+            device.IsBusy = true;
+            device.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+            try
+            {
+                await device.Plugin.SetPowerAsync(device.IsOn);
+                Log($"{device.Name} → {(device.IsOn ? "开" : "关")}");
+            }
+            catch (Exception ex)
+            {
+                device.IsOn = !device.IsOn;
+                Log($"控制失败：{ex.Message}");
+            }
+            finally
+            {
+                device.IsBusy = false;
+                UpdateStats();
+            }
+            return;
+        }
+
         if (_client == null || device == null) return;
 
         // 按键独立卡：翻的就是父设备的这一路，走和详情抽屉里同一套逐路下发
@@ -2972,6 +2996,15 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task SetAcMode(int mode)
     {
+        if (DrawerDevice is { IsPluginDevice: true, Plugin: not null } pd)
+        {
+            pd.AcMode = mode;
+            pd.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+            try { await pd.Plugin.SetModeAsync(mode); Log($"{pd.Name} 模式 → {mode}"); }
+            catch (Exception ex) { Log($"设置空调模式失败：{ex.Message}"); }
+            return;
+        }
+
         if (_client == null || DrawerDevice is not { IsAc: true } d || !d.IsOnline)
         {
             Log("空调离线或未选中，指令未下发");
@@ -2998,6 +3031,15 @@ public partial class MainViewModel : ObservableObject
     /// <summary>空调目标温度：步进器写进来的绝对值在这里校准（步长与范围取设备规格）并立即下发。</summary>
     private async Task ApplyAcTargetTempAsync(MijiaDevice d, double target)
     {
+        if (d is { IsPluginDevice: true, Plugin: not null })
+        {
+            d.AcTargetTemp = target;
+            d.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+            try { await d.Plugin.SetTargetAsync(target); Log($"{d.Name} 温度 → {target:0.#}℃"); }
+            catch (Exception ex) { Log($"设置空调温度失败：{ex.Message}"); }
+            return;
+        }
+
         if (_client == null || !d.IsAc || !d.IsOnline)
         {
             Log("空调离线或未选中，指令未下发");
@@ -3036,6 +3078,15 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task SetAcFan(int level)
     {
+        if (DrawerDevice is { IsPluginDevice: true, Plugin: not null } pd)
+        {
+            pd.AcFanLevel = level;
+            pd.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+            try { await pd.Plugin.SetFanLevelAsync(level); Log($"{pd.Name} 风速档 → {level}"); }
+            catch (Exception ex) { Log($"设置空调风速失败：{ex.Message}"); }
+            return;
+        }
+
         if (_client == null || DrawerDevice is not { IsAc: true } d || !d.IsOnline)
         {
             Log("空调离线或未选中，指令未下发");

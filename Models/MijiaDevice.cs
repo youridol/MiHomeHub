@@ -11,6 +11,7 @@ using System.Text.Json.Serialization;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MiHomeHub.Services;
+using MiHomeHub.Services.Plugins;
 
 namespace MiHomeHub.Models;
 
@@ -119,6 +120,13 @@ public partial class MijiaDevice : ObservableObject
     [JsonIgnore] public long SharedOwnerUid { get; set; }
 
     [JsonPropertyName("isOnline")] public bool IsOnline { get; set; }
+
+    /// <summary>是否第三方插件（美的等）设备：由插件注入上屏清单，控制路由回插件而非米家云端。</summary>
+    [JsonIgnore] public bool IsPluginDevice { get; set; }
+
+    /// <summary>插件设备的下发通道（空调/开关动作路由回插件协议层）；非插件设备为 null。</summary>
+    [JsonIgnore] public IPluginDeviceController? Plugin { get; set; }
+
     [JsonPropertyName("spec_type")] public string SpecType { get; set; } = "";
 
     /// <summary>
@@ -3118,4 +3126,3 @@ public class MijiaRoom
 }
 
 // 场景 / 自动化模型见 Models/MijiaScene.cs（探针确认的完整结构）。
-

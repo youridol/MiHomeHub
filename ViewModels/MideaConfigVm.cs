@@ -31,6 +31,7 @@ public partial class MideaConfigVm : ObservableObject
     [ObservableProperty] private string _editKey = "";
     [ObservableProperty] private string _editDeviceId = "0";
     [ObservableProperty] private string _editModel = "";
+    [ObservableProperty] private string _editRoom = "美的设备";
     [ObservableProperty] private string _editType = "172";
     [ObservableProperty] private string _editProtocol = "3";
     [ObservableProperty] private string _statusText = "";
@@ -69,6 +70,7 @@ public partial class MideaConfigVm : ObservableObject
         EditKey = c.Key;
         EditDeviceId = c.DeviceId.ToString();
         EditModel = c.Model;
+        EditRoom = string.IsNullOrWhiteSpace(c.Room) ? "美的设备" : c.Room;
         EditType = c.Type.ToString();
         EditProtocol = c.Protocol.ToString();
     }
@@ -80,6 +82,7 @@ public partial class MideaConfigVm : ObservableObject
         _editingId = null;
         LoadForm(new MideaDeviceConfig { Name = "" });
         EditName = "美的空调";
+        EditRoom = "美的设备";
         StatusText = "填写 IP / Token / Key 后保存";
         OnPropertyChanged(nameof(HasSelection));
     }
@@ -109,6 +112,7 @@ public partial class MideaConfigVm : ObservableObject
         cfg.Key = EditKey.Trim();
         cfg.DeviceId = long.TryParse(EditDeviceId, out var id) ? id : 0;
         cfg.Model = EditModel.Trim();
+        cfg.Room = string.IsNullOrWhiteSpace(EditRoom) ? "美的设备" : EditRoom.Trim();
         cfg.Type = int.TryParse(EditType, out var type) ? type : 0xAC;
         cfg.Protocol = int.TryParse(EditProtocol, out var proto) ? proto : 3;
 
@@ -166,7 +170,8 @@ public partial class MideaConfigVm : ObservableObject
         EditType = d.Type.ToString();
         EditProtocol = d.Protocol.ToString();
         if (string.IsNullOrWhiteSpace(EditName) || EditName == "美的空调")
-            EditName = string.IsNullOrWhiteSpace(d.Model) ? "美的空调" : d.Model;
+            EditName = $"{MideaDeviceCatalog.TypeName(d.Type)} {(string.IsNullOrWhiteSpace(d.Model) ? "" : d.Model)}".Trim();
+        if (string.IsNullOrWhiteSpace(EditRoom)) EditRoom = "美的设备";
         StatusText = "已填入发现信息，补全 Token / Key 后点保存";
     }
 
