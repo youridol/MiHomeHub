@@ -214,6 +214,7 @@ public partial class DesktopGroupView : UserControl
             DesktopAcVm => new DesktopAcPanel(),
             // 监控分区：画面走内置解码（macOS 用 VideoToolbox），两端同一套面板
             DesktopCameraVm => new DesktopCameraPanel(),
+            DesktopPluginVm => Scrollable(new DesktopPluginPanel()),
             _ => null
         };
         if (content is null) return;
@@ -682,6 +683,7 @@ public partial class DesktopGroupView : UserControl
     private void OnAddDeviceClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is DesktopGroupVm g) g.AddDeviceCommand.Execute(null);
+        else if (DataContext is DesktopPluginVm plugin) plugin.OpenAddPickerCommand.Execute(null);
     }
 
     /// <summary>标题栏图钉：这块分区浮到所有窗口之上 / 放回桌面层（层级切换在宿主窗口里做）。</summary>

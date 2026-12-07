@@ -1,0 +1,146 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MiHomeHub.ViewModels"
+        x:Class="MiHomeHub.Views.PluginConfigWindow"
+        x:DataType="vm:MideaConfigVm"
+        Title="美的空调插件配置"
+        Width="780" Height="680"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        RenderOptions.TextRenderingMode="Antialias">
+
+    <Window.Styles>
+        <Style Selector="TextBlock.Fld">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+        </Style>
+        <Style Selector="TextBox.Inp">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="10,0" />
+        </Style>
+    </Window.Styles>
+
+    <Border Classes="DialogCard" Width="760" Height="660" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid RowDefinitions="Auto,*,Auto,Auto" Margin="24,20,24,18">
+            <!-- 标题 -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                <StackPanel>
+                    <TextBlock Text="美的空调插件配置" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="局域网直连 · Token / Key 来自美的美居 App 或上游集成；其余字段可用「网络发现」自动填入"
+                               FontSize="11.5" TextWrapping="Wrap" Margin="0,3,0,0" Foreground="{DynamicResource Text2Brush}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="BtnGhost" Content="关闭" Command="{Binding CloseCommand}" />
+            </Grid>
+
+            <!-- 主体：左设备清单 + 右编辑表单 -->
+            <Grid Grid.Row="1" ColumnDefinitions="300,1,*" Margin="0,16,0,0">
+                <!-- 左：清单 + 发现 -->
+                <Grid Grid.Column="0" RowDefinitions="Auto,*,Auto,Auto" Margin="0,0,18,0">
+                    <TextBlock Grid.Row="0" Text="设备清单" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" />
+                    <ListBox Grid.Row="1" Margin="0,8,0,0" ItemsSource="{Binding Devices}"
+                             SelectedItem="{Binding Selected, Mode=TwoWay}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MideaDeviceItemVm">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding DisplayLine}" FontSize="13" Foreground="{DynamicResource TextBrush}" />
+                                    <TextBlock Text="{Binding SubLine}" FontSize="10.5" Foreground="{DynamicResource Text2Brush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                        <Button Classes="BtnGhost" Content="新建" Command="{Binding NewCommand}" />
+                        <Button Classes="BtnGhost" Content="删除" Command="{Binding DeleteCommand}" />
+                        <Button Classes="BtnPrimary" Content="网络发现" Command="{Binding DiscoverCommand}" />
+                    </StackPanel>
+                    <StackPanel Grid.Row="3" Margin="0,10,0,0" Spacing="4" IsVisible="{Binding Discovered.Count}">
+                        <TextBlock Text="发现结果（点一条填入右侧）" FontSize="11.5" Foreground="{DynamicResource Text2Brush}" />
+                        <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl ItemsSource="{Binding Discovered}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MideaDiscoveredItem">
+                                        <Button Background="Transparent" BorderThickness="0" Padding="6,5"
+                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                                                Command="{Binding $parent[Window].((vm:MideaConfigVm)DataContext).ApplyDiscoveredCommand}"
+                                                CommandParameter="{Binding}">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="{Binding DisplayLine}" FontSize="12" Foreground="{DynamicResource TextBrush}" />
+                                                <TextBlock Text="{Binding SubLine}" FontSize="10" Foreground="{DynamicResource Text2Brush}" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+                </Grid>
+
+                <Border Grid.Column="1" Background="{DynamicResource LineBrush}" />
+
+                <!-- 右：表单 -->
+                <ScrollViewer Grid.Column="2" Margin="18,0,0,0" VerticalScrollBarVisibility="Auto">
+                    <StackPanel Spacing="12">
+                        <StackPanel>
+                            <TextBlock Classes="Fld" Text="名称" />
+                            <TextBox Classes="Inp" Text="{Binding EditName, Mode=TwoWay}" Watermark="客厅空调" />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="Fld" Text="IP 地址" />
+                            <TextBox Classes="Inp" Text="{Binding EditIp, Mode=TwoWay}" Watermark="192.168.1.50" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,12,*">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="Fld" Text="端口" />
+                                <TextBox Classes="Inp" Text="{Binding EditPort, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Classes="Fld" Text="协议版本（3/2）" />
+                                <TextBox Classes="Inp" Text="{Binding EditProtocol, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel>
+                            <TextBlock Classes="Fld" Text="Token（十六进制）" />
+                            <TextBox Classes="Inp" Text="{Binding EditToken, Mode=TwoWay}" Watermark="如 a1b2c3..." />
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Classes="Fld" Text="Key（十六进制）" />
+                            <TextBox Classes="Inp" Text="{Binding EditKey, Mode=TwoWay}" Watermark="如 d4e5f6..." />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,12,*">
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Classes="Fld" Text="设备 ID" />
+                                <TextBox Classes="Inp" Text="{Binding EditDeviceId, Mode=TwoWay}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Classes="Fld" Text="类型（0xAC=172）" />
+                                <TextBox Classes="Inp" Text="{Binding EditType, Mode=TwoWay}" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel>
+                            <TextBlock Classes="Fld" Text="型号" />
+                            <TextBox Classes="Inp" Text="{Binding EditModel, Mode=TwoWay}" Watermark="如 00000Q3M" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- 状态 -->
+            <TextBlock Grid.Row="2" Text="{Binding StatusText}" FontSize="12" Margin="0,12,0,0"
+                       TextWrapping="Wrap" Foreground="{DynamicResource Accent2Brush}" />
+
+            <!-- 底部 -->
+            <Grid Grid.Row="3" ColumnDefinitions="*,Auto,Auto" Margin="0,12,0,0">
+                <TextBlock Text="保存后自动重建连接；设备在线后即可在桌面「插件分区」添加" FontSize="10.5"
+                           VerticalAlignment="Center" Foreground="{DynamicResource Text3Brush}" />
+                <Button Grid.Column="1" Classes="BtnGhost" Content="关闭" Margin="0,0,8,0" Command="{Binding CloseCommand}" />
+                <Button Grid.Column="2" Classes="BtnPrimary" Content="保存" Command="{Binding SaveCommand}" />
+            </Grid>
+        </Grid>
+    </Border>
+</Window>

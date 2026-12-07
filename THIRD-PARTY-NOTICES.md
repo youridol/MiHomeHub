@@ -60,3 +60,11 @@ OpenH264 使用 Cisco 官方发布的 win64 二进制，按其二进制分发政
 
 设备规格数据在运行期从 miot-spec.org 获取，产品图标从米家产品库接口获取，
 这些资源由各自服务方提供，不包含在本仓库源码中。
+
+## 插件：美的空调协议移植
+
+| 组件 | 来源 | 用途 | 许可证 |
+| --- | --- | --- | --- |
+| midea_ac_lan（协议移植） | https://github.com/georgezhao2010/midea_ac_lan | 美的空调局域网协议（UDP 发现 / 8370 加密链路 / AC 命令）移植到 C# | MIT（Copyright (c) 2021 George Zhao） |
+
+移植部分位于 `Services/Plugins/Midea/`，保留上游 MIT 版权声明；本项目整体以 GPL-3.0-only 发布，MIT 与之兼容。

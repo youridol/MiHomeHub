@@ -150,6 +150,8 @@ public partial class App : Application
 
             // 桌面组件：读上次的分区布局，开着的分区直接贴回桌面（主窗口收起进托盘也照样显示）
             Services.DesktopHost.Initialize((MainViewModel)window.DataContext);
+            // 插件系统：按 plugins.json 启动已启用的第三方插件（美的空调等）
+            Services.Plugins.PluginManager.Current.Initialize();
             if (window.DataContext is MainViewModel mainVm)
             {
                 mainVm.DesktopWidgetsEnabled = Services.DesktopHost.Enabled;

@@ -85,6 +85,9 @@ public sealed class DesktopGroupModel
     /// <summary>分区里的场景 scene_id，顺序即显示顺序。</summary>
     public List<string> SceneIds { get; set; } = new();
 
+    /// <summary>插件分区里的插件实体 id（PluginEntity.Id），顺序即显示顺序；仅 <see cref="IsPlugin"/> 有意义。</summary>
+    public List<string> PluginIds { get; set; } = new();
+
     [JsonIgnore]
     public bool IsMedia => string.Equals(Kind, ZoneMedia, StringComparison.Ordinal);
 
@@ -98,11 +101,16 @@ public sealed class DesktopGroupModel
     [JsonIgnore]
     public bool IsCamera => string.Equals(Kind, ZoneCamera, StringComparison.Ordinal);
 
+    /// <summary>插件分区：第三方插件（美的空调等）实体卡；条目见 <see cref="PluginIds"/>。</summary>
+    [JsonIgnore]
+    public bool IsPlugin => string.Equals(Kind, ZonePlugin, StringComparison.Ordinal);
+
     public const string ZoneDevice = "device";
     public const string ZoneMedia = "media";
     public const string ZoneAc = "ac";
     public const string ZoneCamera = "camera";
     public const string ZoneData = "data";
+    public const string ZonePlugin = "plugin";
 }
 
 /// <summary>
@@ -186,6 +194,12 @@ public sealed class DesktopLayout
 
     /// <summary>监控分区最后一次落位。为 null 表示从没摆过，重新打开时才挑默认空位。</summary>
     public ZoneSpot? CameraSpot { get; set; }
+
+    /// <summary>插件分区被手动关闭过：为 true 时不再自动放回桌面，重新开启只走设置页开关。</summary>
+    public bool PluginHidden { get; set; }
+
+    /// <summary>插件分区最后一次落位。为 null 表示从没摆过，重新打开时才挑默认空位。</summary>
+    public ZoneSpot? PluginSpot { get; set; }
 
     /// <summary>
     /// 外观迁移版本。滑杆语义每次变档（下限/上限重映射）都要 +1：

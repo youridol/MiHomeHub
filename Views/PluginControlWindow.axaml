@@ -1,0 +1,134 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MiHomeHub.ViewModels"
+        x:Class="MiHomeHub.Views.PluginControlWindow"
+        x:DataType="vm:PluginControlVm"
+        Title="插件设备"
+        Width="380" Height="540"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        RenderOptions.TextRenderingMode="Antialias">
+
+    <Window.Styles>
+        <Style Selector="Button.Seg">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource Text2Brush}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.Seg.on">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentInkBrush}" />
+        </Style>
+        <Style Selector="Button.Step">
+            <Setter Property="Width" Value="42" />
+            <Setter Property="Height" Value="42" />
+            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.PowerBig">
+            <Setter Property="Height" Value="50" />
+            <Setter Property="Margin" Value="0,14,0,0" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.PowerBig.on">
+            <Setter Property="Background" Value="{DynamicResource GreenSoftBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource GreenBrush}" />
+        </Style>
+    </Window.Styles>
+
+    <Border Classes="DialogCard" Width="360" Height="520" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*" Margin="22,20,22,18">
+            <!-- 标题 + 关闭 -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                    <TextBlock Text="美的空调 · 局域网直连" FontSize="11" Foreground="{DynamicResource Text2Brush}" />
+                </StackPanel>
+                <Button Grid.Column="1" Classes="BtnGhost" Content="关闭" Command="{Binding CloseCommand}" />
+            </Grid>
+
+            <!-- 室温 + 在线 -->
+            <Border Grid.Row="1" Classes="CompTile" Margin="0,14,0,0">
+                <Grid ColumnDefinitions="*,Auto">
+                    <StackPanel>
+                        <TextBlock Text="室内温度" FontSize="11.5" Foreground="{DynamicResource Text2Brush}" />
+                        <TextBlock Text="{Binding Entity.IndoorTempText}" FontSize="26" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4" HorizontalAlignment="Right">
+                        <TextBlock Text="{Binding Entity.Subtitle}" FontSize="12" Foreground="{DynamicResource Text2Brush}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- 电源 -->
+            <Button Grid.Row="2" Classes="PowerBig" Classes.on="{Binding Entity.Power}"
+                    Command="{Binding TogglePowerCommand}">
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <TextBlock Text="电源" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Entity.PowerText}" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+
+            <!-- 模式 -->
+            <StackPanel Grid.Row="3" Margin="0,16,0,0" Spacing="8">
+                <TextBlock Text="模式" FontSize="12" Foreground="{DynamicResource Text2Brush}" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="Seg" Classes.on="{Binding Entity.Mode, Converter={StaticResource IntEq}, ConverterParameter=0}" Content="自动" Command="{Binding SetModeCommand}" CommandParameter="0" />
+                    <Button Classes="Seg" Classes.on="{Binding Entity.Mode, Converter={StaticResource IntEq}, ConverterParameter=1}" Content="制冷" Command="{Binding SetModeCommand}" CommandParameter="1" />
+                    <Button Classes="Seg" Classes.on="{Binding Entity.Mode, Converter={StaticResource IntEq}, ConverterParameter=2}" Content="除湿" Command="{Binding SetModeCommand}" CommandParameter="2" />
+                    <Button Classes="Seg" Classes.on="{Binding Entity.Mode, Converter={StaticResource IntEq}, ConverterParameter=3}" Content="制热" Command="{Binding SetModeCommand}" CommandParameter="3" />
+                    <Button Classes="Seg" Classes.on="{Binding Entity.Mode, Converter={StaticResource IntEq}, ConverterParameter=4}" Content="送风" Command="{Binding SetModeCommand}" CommandParameter="4" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- 温度 -->
+            <StackPanel Grid.Row="4" Margin="0,16,0,0" Spacing="8">
+                <TextBlock Text="目标温度" FontSize="12" Foreground="{DynamicResource Text2Brush}" />
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button Grid.Column="0" Classes="Step" Content="－" Command="{Binding TempDownCommand}" />
+                    <TextBlock Grid.Column="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               FontSize="26" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"
+                               Text="{Binding Entity.TargetTemperature, StringFormat='{}{0:0.0}℃'}" />
+                    <Button Grid.Column="2" Classes="Step" Content="＋" Command="{Binding TempUpCommand}" />
+                </Grid>
+            </StackPanel>
+
+            <!-- 风速 + 摆风 -->
+            <StackPanel Grid.Row="5" Margin="0,16,0,0" Spacing="8">
+                <TextBlock Text="风速" FontSize="12" Foreground="{DynamicResource Text2Brush}" />
+                <StackPanel Orientation="Horizontal">
+                    <Button Classes="Seg" Classes.on="{Binding Entity.FanLevel, Converter={StaticResource IntEq}, ConverterParameter=0}" Content="自动" Command="{Binding SetFanCommand}" CommandParameter="0" />
+                    <Button Classes="Seg" Classes.on="{Binding Entity.FanLevel, Converter={StaticResource IntEq}, ConverterParameter=1}" Content="低速" Command="{Binding SetFanCommand}" CommandParameter="1" />
+                    <Button Classes="Seg" Classes.on="{Binding Entity.FanLevel, Converter={StaticResource IntEq}, ConverterParameter=2}" Content="中速" Command="{Binding SetFanCommand}" CommandParameter="2" />
+                    <Button Classes="Seg" Classes.on="{Binding Entity.FanLevel, Converter={StaticResource IntEq}, ConverterParameter=3}" Content="高速" Command="{Binding SetFanCommand}" CommandParameter="3" />
+                </StackPanel>
+            </StackPanel>
+
+            <Button Grid.Row="6" Classes="Seg" Height="40" Margin="0,16,0,0"
+                    Classes.on="{Binding Entity.SwingVertical}" Content="上下摆风"
+                    Command="{Binding ToggleSwingCommand}" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" VerticalAlignment="Top" />
+        </Grid>
+    </Border>
+</Window>

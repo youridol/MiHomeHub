@@ -133,6 +133,9 @@ public abstract partial class DesktopZoneVm : ObservableObject
     /// <summary>这块分区是不是监控画面（摄像头实时画面卡，没有标题栏）。</summary>
     public bool IsCamera => Model.IsCamera;
 
+    /// <summary>这块分区是不是插件分区（第三方插件实体卡）。</summary>
+    public bool IsPlugin => Model.IsPlugin;
+
     /// <summary>改名浮层覆盖的这块标题区（名称文字 + 设备数徽标）透明度：浮层盖上来时置 0（保留占位不回流），半透明浮层就不会透出双重名称。</summary>
     public double TitleOpacity => IsRenaming ? 0 : 1;
 

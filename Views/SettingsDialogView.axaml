@@ -1,8 +1,9 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:m="clr-namespace:MiHomeHub.Models"
              xmlns:vm="clr-namespace:MiHomeHub.ViewModels"
              xmlns:ctl="clr-namespace:MiHomeHub.Controls"
+             xmlns:sp="clr-namespace:MiHomeHub.Services.Plugins"
              x:Class="MiHomeHub.Views.SettingsDialogView"
              x:DataType="vm:MainViewModel">
     <UserControl.Resources>
@@ -69,7 +70,9 @@
                     <Button Classes="Tab" Classes.on="{Binding SettingsTab, Converter={StaticResource IntEq}, ConverterParameter=3}"
                             Tag="3" Click="OnTabClick" Content="桌面组件" />
                     <Button Classes="Tab" Classes.on="{Binding SettingsTab, Converter={StaticResource IntEq}, ConverterParameter=4}"
-                            Tag="4" Click="OnTabClick" Content="关于" />
+                            Tag="4" Click="OnTabClick" Content="插件" />
+                    <Button Classes="Tab" Classes.on="{Binding SettingsTab, Converter={StaticResource IntEq}, ConverterParameter=5}"
+                            Tag="5" Click="OnTabClick" Content="关于" />
                 </ctl:SlidingTabPanel>
             </Border>
 
@@ -764,8 +767,80 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- 关于：身份、版本、更新、隐私都收在这一栏 -->
+            <!-- 插件：第三方设备驱动（美的空调局域网直连），启用 / 配置 / 上游占位条目 -->
             <StackPanel Spacing="14" IsVisible="{Binding SettingsTab, Converter={StaticResource IntEq}, ConverterParameter=4}">
+                <Border Classes="Card">
+                    <StackPanel Spacing="16">
+                        <TextBlock Text="已安装插件" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Classes="SetIc" Background="{DynamicResource PurpleSoftBrush}">
+                                <Viewbox HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Panel Width="24" Height="24">
+                                        <Path Stroke="{DynamicResource PurpleBrush}" StrokeThickness="1.7"
+                                              StrokeLineCap="Round" StrokeJoin="Round"
+                                              Data="M4,8 H8 V4 H16 V8 H20 V16 H16 V20 H8 V16 H4 Z" />
+                                    </Panel>
+                                </Viewbox>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="美的空调（局域网）" FontSize="13.5" FontWeight="Normal"
+                                           Foreground="{DynamicResource TextBrush}" />
+                                <TextBlock Text="georgezhao2010/midea_ac_lan · v1.0.0" Classes="Hint Sub" Margin="0,2,0,0" />
+                                <TextBlock Text="{Binding Plugins.MideaSummary}" Classes="Hint Sub" Margin="0,2,0,0" />
+                            </StackPanel>
+                            <ToggleButton Grid.Column="2" Classes="Switch" VerticalAlignment="Center"
+                                          IsChecked="{Binding Plugins.MideaEnabled, Mode=TwoWay}" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Button Classes="BtnGhost" Height="32" Content="配置设备"
+                                    Command="{Binding Plugins.OpenConfigCommand}" />
+                            <Button Classes="BtnGhost" Height="32" Content="项目主页"
+                                    Command="{Binding Plugins.OpenHomepageCommand}" />
+                            <Button Classes="BtnGhost" Height="32" Content="刷新"
+                                    Command="{Binding Plugins.RefreshCommand}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="Card">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="更多第三方插件条目（来自 midea_ac_lan）" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <ItemsControl ItemsSource="{Binding Plugins.Planned}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="sp:PluginDescriptor">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,6,0,0">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                                       Foreground="{DynamicResource TextBrush}" />
+                                            <TextBlock Text="{Binding Description}" FontSize="11" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource Text2Brush}" />
+                                        </StackPanel>
+                                        <Border Grid.Column="1" CornerRadius="8" Padding="8,3"
+                                                VerticalAlignment="Center" Background="{DynamicResource HoverBrush}">
+                                            <TextBlock Text="即将支持" FontSize="10.5"
+                                                       Foreground="{DynamicResource Text2Brush}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="Card">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="说明" FontSize="14.5" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextBrush}" />
+                        <TextBlock Classes="Hint" TextWrapping="Wrap"
+                                   Text="插件为第三方设备的本地直连驱动，不经过米家云端。美的空调通过局域网 UDP 发现与 8370 加密链路通信；Token / Key 由美的美居 App 或上游集成提供。本项目移植自 MIT 许可的 georgezhao2010/midea_ac_lan。" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- 关于：身份、版本、更新、隐私都收在这一栏 -->
+            <StackPanel Spacing="14" IsVisible="{Binding SettingsTab, Converter={StaticResource IntEq}, ConverterParameter=5}">
                 <Border Classes="Card">
                     <StackPanel Spacing="20">
                         <TextBlock Text="关于" FontSize="14.5" FontWeight="SemiBold"

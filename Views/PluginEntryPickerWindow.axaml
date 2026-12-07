@@ -1,0 +1,59 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:MiHomeHub.ViewModels"
+        x:Class="MiHomeHub.Views.PluginEntryPickerWindow"
+        x:DataType="vm:PluginEntryPickerVm"
+        Title="添加插件条目"
+        Width="440" Height="560"
+        SystemDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterScreen"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent"
+        RenderOptions.TextRenderingMode="Antialias">
+    <Border Classes="DialogCard" Width="420" Height="540" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="22,20,22,18">
+            <StackPanel Grid.Row="0" Spacing="4">
+                <TextBlock Text="添加插件条目" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" />
+                <TextBlock Text="{Binding Subtitle}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Text2Brush}" />
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="2" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Items}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Vertical" Spacing="6" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PluginEntryItem">
+                            <Button Background="Transparent" BorderThickness="0" Padding="10,9"
+                                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                    Command="{Binding $parent[Window].((vm:PluginEntryPickerVm)DataContext).ToggleCommand}"
+                                    CommandParameter="{Binding}">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Grid.Column="0" Spacing="2">
+                                        <TextBlock Text="{Binding Name}" FontSize="13.5" Foreground="{DynamicResource TextBrush}" />
+                                        <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{DynamicResource Text2Brush}" />
+                                    </StackPanel>
+                                    <Border Grid.Column="1" CornerRadius="8" Padding="8,3" VerticalAlignment="Center"
+                                            Background="{DynamicResource GreenSoftBrush}" IsVisible="{Binding IsIn}">
+                                        <TextBlock Text="已添加" FontSize="10.5" Foreground="{DynamicResource GreenBrush}" />
+                                    </Border>
+                                    <Border Grid.Column="1" CornerRadius="8" Padding="8,3" VerticalAlignment="Center"
+                                            Background="{DynamicResource HoverBrush}" IsVisible="{Binding !IsIn}">
+                                        <TextBlock Text="添加" FontSize="10.5" Foreground="{DynamicResource Text2Brush}" />
+                                    </Border>
+                                </Grid>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <Button Grid.Row="3" Classes="BtnPrimary" Content="完成" HorizontalAlignment="Right"
+                    Margin="0,14,0,0" Command="{Binding CloseCommand}" />
+        </Grid>
+    </Border>
+</Window>

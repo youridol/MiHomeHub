@@ -57,6 +57,7 @@ public static class DesktopHost
     private static bool _bulkLock;
 
     private static TargetPickerWindow? _picker;
+    private static PluginEntryPickerWindow? _pluginEntryPicker;
 
     /// <summary>
     /// 「添加设备」弹窗此刻是否开着。托盘菜单据此判断「失活」是不是弹窗抢焦点造成的 ——
@@ -181,6 +182,7 @@ public static class DesktopHost
         : model.IsMedia ? new DesktopMediaVm(main, model)
         : model.IsAc ? new DesktopAcVm(main, model)
         : model.IsCamera ? new DesktopCameraVm(main, model)
+        : model.IsPlugin ? new DesktopPluginVm(main, model)
         : new DesktopGroupVm(main, model);
 
     /// <summary>
@@ -228,7 +230,7 @@ public static class DesktopHost
 
         // 媒体 / 空调 / 监控 / 数据卡都是专用卡面（音响播放 / 空调控制 / 实时画面 / 指标卡），
         // 压根没有设备清单：既不能往里塞设备，也不能按 id 给它们套一层设备分区视图模型
-        if (model.IsMedia || model.IsAc || model.IsData || model.IsCamera) return null;
+        if (model.IsMedia || model.IsAc || model.IsData || model.IsCamera || model.IsPlugin) return null;
 
         // 分区窗可能还没建（总开关关着、或刚启动），补一个，保证用户点完立刻能看到结果
         var vm = Groups.OfType<DesktopGroupVm>().FirstOrDefault(g => g.Model.Id == groupId);
@@ -442,10 +444,12 @@ public static class DesktopHost
         }
         EnsureMediaGroup();
         EnsureAcGroup();
+        EnsurePluginGroup();
         foreach (var model in _layout.Groups.ToList())
         {
             if (model.IsMedia && _layout.MediaHidden) continue;
             if (model.IsAc && _layout.AcHidden) continue;
+            if (model.IsPlugin && _layout.PluginHidden) continue;
             // 监控分区默认关着，只有用户在设置里打开过才上桌面
             if (model.IsCamera && _layout.CameraHidden) continue;
             // 换过屏 / 分辨率变小后存到屏幕外的监控卡，上桌前先摆回看得见的范围
@@ -473,6 +477,7 @@ public static class DesktopHost
             if (vm is DesktopCameraVm camera) camera.Detach();
             if (vm is DesktopGroupVm group) group.Detach();
             if (vm is DataCardVm card) card.Detach();
+            if (vm is DesktopPluginVm plugin) plugin.Detach();
             CloseGroupDialogs(vm);
         }
         Groups.Clear();
@@ -592,6 +597,7 @@ public static class DesktopHost
         if (vm is DesktopCameraVm camera) camera.Detach();
         if (vm is DesktopGroupVm group) group.Detach();
         if (vm is DataCardVm card) card.Detach();
+        if (vm is DesktopPluginVm plugin) plugin.Detach();
         // 这个分区开着的弹窗一起收掉，避免对着已解散的分区操作
         CloseGroupDialogs(vm);
         NotifyGroupsChanged();
@@ -621,6 +627,18 @@ public static class DesktopHost
         if (_main == null || _layout.AcHidden) return;
         if (_layout.Groups.Any(g => g.IsAc)) return;
         _layout.Groups.Add(RestoredAcModel());
+        Save();
+    }
+
+    /// <summary>
+    /// 开启桌面组件时确保桌面上有一块插件分区：只种一次。
+    /// 用户手动「关闭插件分区」后 <see cref="DesktopLayout.PluginHidden"/> 置位，不再自动放回。
+    /// </summary>
+    private static void EnsurePluginGroup()
+    {
+        if (_main == null || _layout.PluginHidden) return;
+        if (_layout.Groups.Any(g => g.IsPlugin)) return;
+        _layout.Groups.Add(RestoredPluginModel());
         Save();
     }
 
@@ -1013,6 +1031,102 @@ public static class DesktopHost
         Groups.Add(vm);
         OpenWindow(vm);
         return vm;
+    }
+
+    // ================= 插件分区 =================
+
+    /// <summary>插件分区重新出现时的模型：规则同媒体分区，上次在哪儿就在哪儿。</summary>
+    private static DesktopGroupModel RestoredPluginModel()
+    {
+        var spot = _layout.PluginSpot;
+        if (spot == null) return NewPluginModel();
+        return new DesktopGroupModel
+        {
+            Kind = DesktopGroupModel.ZonePlugin,
+            Name = "插件",
+            X = FitZoneX(spot.X, SpotWidth(spot.Width)),
+            Y = spot.Y,
+            Width = SpotWidth(spot.Width),
+            Height = SpotHeight(spot.Height),
+            ScreenSig = spot.ScreenSig ?? "",
+        };
+    }
+
+    /// <summary>插件分区第一次出现：主屏右上角，被占了就往左挪一列。</summary>
+    private static DesktopGroupModel NewPluginModel()
+    {
+        var width = DesktopCardSize.BigWidth;
+        const double margin = 24;
+        var (vx, vy, vw, _) = DesktopEmbed.VirtualScreen();
+        var x = vx + vw - width - margin;
+        var y = vy + margin;
+        for (var i = 0; i < 6; i++)
+        {
+            var taken = _layout.Groups.Any(g =>
+                Math.Abs(g.Y - y) < 80 && Math.Abs(g.X - x) < width);
+            if (!taken) break;
+            x -= width + 12;
+        }
+        return new DesktopGroupModel
+        {
+            Kind = DesktopGroupModel.ZonePlugin,
+            Name = "插件",
+            Width = width,
+            X = Math.Round(x),
+            Y = Math.Round(y),
+        };
+    }
+
+    /// <summary>桌面菜单里的「关闭插件分区」：收掉窗口并记住不再自动放回。</summary>
+    public static void HidePlugin()
+    {
+        CaptureZoneSpots();
+        _layout.PluginHidden = true;
+        var vm = Groups.FirstOrDefault(g => g.IsPlugin);
+        if (vm != null) RemoveGroup(vm);
+        else
+        {
+            _layout.Groups.RemoveAll(g => g.IsPlugin);
+            Save();
+        }
+    }
+
+    /// <summary>设置页重新打开插件分区。</summary>
+    public static DesktopPluginVm? ShowPlugin()
+    {
+        if (_main == null) return null;
+        var existing = Groups.FirstOrDefault(g => g.IsPlugin);
+        if (existing != null)
+        {
+            OpenWindow(existing);
+            return existing as DesktopPluginVm;
+        }
+        var model = _layout.Groups.FirstOrDefault(g => g.IsPlugin) ?? RestoredPluginModel();
+        if (!_layout.Groups.Contains(model)) _layout.Groups.Add(model);
+        _layout.PluginHidden = false;
+        Save();
+        var vm = new DesktopPluginVm(_main, model);
+        Groups.Add(vm);
+        OpenWindow(vm);
+        return vm;
+    }
+
+    /// <summary>桌面插件分区的「添加插件条目」：打开插件实体选择窗。</summary>
+    public static void OpenPluginEntryPicker(DesktopPluginVm zone)
+    {
+        if (_pluginEntryPicker == null)
+        {
+            _pluginEntryPicker = new PluginEntryPickerWindow();
+            _pluginEntryPicker.Closed += (_, _) =>
+            {
+                _pluginEntryPicker = null;
+                PickerClosed?.Invoke();
+            };
+        }
+        _pluginEntryPicker.Bind(zone);
+        PopupPlacement.CenterOnScreen(_pluginEntryPicker, _pluginEntryPicker.Width, _pluginEntryPicker.Height);
+        if (!_pluginEntryPicker.IsVisible) _pluginEntryPicker.Show();
+        _pluginEntryPicker.Activate();
     }
 
     // ================= 监控分区 =================
@@ -1680,6 +1794,7 @@ public static class DesktopHost
         {
             if (g.IsMedia) _layout.MediaSpot = ZoneSpot.From(g);
             else if (g.IsAc) _layout.AcSpot = ZoneSpot.From(g);
+            else if (g.IsPlugin) _layout.PluginSpot = ZoneSpot.From(g);
             // 附加监控卡各钉一台，位置各自记在模型里；这里只记主卡（留空 did）的落位
             else if (g.IsCamera && string.IsNullOrEmpty(g.CameraDid)) _layout.CameraSpot = ZoneSpot.From(g);
         }

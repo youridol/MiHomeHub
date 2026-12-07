@@ -189,6 +189,23 @@ public partial class MainViewModel : IDeviceCardHost
         }
     }
 
+    /// <summary>
+    /// 桌面插件分区开关：与总开关彼此独立。
+    /// 关掉 = 收起这块分区并记住「不再自动放回」；打开 = 重新放一块回桌面。
+    /// </summary>
+    public bool DesktopPluginZone
+    {
+        get => !DesktopHost.Layout.PluginHidden;
+        set
+        {
+            if (DesktopHost.Layout.PluginHidden == !value) return;
+            if (value) DesktopHost.ShowPlugin();
+            else DesktopHost.HidePlugin();
+            OnPropertyChanged(nameof(DesktopPluginZone));
+            Log(value ? "桌面插件分区已显示" : "桌面插件分区已关闭");
+        }
+    }
+
     /// <summary>分区外观编辑器（背景色 / 浓度 / 毛玻璃），设置页内联复用同一份 VM。</summary>
     public DesktopAppearanceVm DesktopAppearance { get; } = new();
 
@@ -197,6 +214,9 @@ public partial class MainViewModel : IDeviceCardHost
 
     /// <summary>设置页「桌面数据卡」摘要：只报已投几张，逐张开关统一在首页看板编辑弹窗里。</summary>
     public DesktopDataCardsVm DesktopDataCards { get; } = new();
+
+    /// <summary>设置「插件」页的视图模型：美的空调启用 / 配置 + 上游占位条目。</summary>
+    public PluginsVm Plugins { get; } = new();
 
     /// <summary>设置弹窗每次打开都按当前配置刷一次媒体分区开关的显示状态，并回到第一个 Tab。</summary>
     partial void OnIsSettingsOpenChanged(bool value)
@@ -207,8 +227,10 @@ public partial class MainViewModel : IDeviceCardHost
             OnPropertyChanged(nameof(DesktopMediaZone));
             OnPropertyChanged(nameof(DesktopAcZone));
             OnPropertyChanged(nameof(DesktopCameraZone));
+            OnPropertyChanged(nameof(DesktopPluginZone));
             DesktopAppearance.Reload();
             DesktopDataCards.Reload();
+            Plugins.Reload();
         }
     }
 

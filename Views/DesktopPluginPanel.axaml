@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:MiHomeHub.ViewModels"
+             xmlns:sp="clr-namespace:MiHomeHub.Services.Plugins"
+             x:Class="MiHomeHub.Views.DesktopPluginPanel"
+             x:DataType="vm:DesktopPluginVm"
+             ClipToBounds="False">
+
+    <UserControl.Styles>
+        <!-- 插件卡：与桌面设备卡同一档玻璃底、同档高度，点整卡开控制窗 -->
+        <Style Selector="Button.PlgCard">
+            <Setter Property="Margin" Value="4" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="CornerRadius" Value="13" />
+            <Setter Property="Background" Value="{DynamicResource DskCardBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="Button.PlgCard:pointerover">
+            <Setter Property="Background" Value="{DynamicResource DskSwitchBrush}" />
+        </Style>
+        <Style Selector="TextBlock.PlgName">
+            <Setter Property="Foreground" Value="{DynamicResource DskTextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.PlgMeta">
+            <Setter Property="Foreground" Value="{DynamicResource DskText2Brush}" />
+        </Style>
+        <!-- 在线点：离线时灰，在线时绿 -->
+        <Style Selector="Ellipse.PlgDot">
+            <Setter Property="Fill" Value="{DynamicResource DskText3Brush}" />
+        </Style>
+        <Style Selector="Ellipse.PlgDot.on">
+            <Setter Property="Fill" Value="{DynamicResource GreenBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <StackPanel>
+        <ItemsControl ItemsSource="{Binding Entries}" IsVisible="{Binding HasEntries}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Vertical" Spacing="4" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="sp:PluginEntity">
+                    <Button Classes="PlgCard"
+                            Command="{Binding $parent[Window].((vm:DesktopPluginVm)DataContext).OpenEntityCommand}"
+                            CommandParameter="{Binding}">
+                        <Grid ColumnDefinitions="Auto,*,Auto">
+                            <Border Width="42" Height="42" CornerRadius="12" VerticalAlignment="Center"
+                                    Background="{DynamicResource DskSwitchBrush}">
+                                <Panel Width="22" Height="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                    <Path Stretch="Uniform" StrokeThickness="1.7" StrokeLineCap="Round" StrokeJoin="Round"
+                                          Stroke="{DynamicResource DskTextBrush}"
+                                          Data="M3,7 H21 V11 H3 Z M4,11 V17 M20,11 V17 M6,15 H18" />
+                                </Panel>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Classes="PlgName" Text="{Binding Name}" FontSize="13.5"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Classes="PlgMeta" Text="{Binding Subtitle}" FontSize="11.5"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                <Ellipse Classes="PlgDot" Classes.on="{Binding Online}" Width="8" Height="8" />
+                                <Button Width="24" Height="24" CornerRadius="12" Padding="0"
+                                        Background="Transparent" BorderThickness="0"
+                                        ToolTip.Tip="从分区移除"
+                                        Command="{Binding $parent[Window].((vm:DesktopPluginVm)DataContext).RemoveEntityCommand}"
+                                        CommandParameter="{Binding}">
+                                    <Path Width="10" Height="10" Stretch="Uniform" StrokeThickness="1.6"
+                                          StrokeLineCap="Round"
+                                          Stroke="{DynamicResource DskText2Brush}" Data="M5,12 H19" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Button>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <!-- 空状态：直接给添加入口 -->
+        <StackPanel IsVisible="{Binding IsEmpty}" Spacing="9" Margin="2,8,2,16" HorizontalAlignment="Center">
+            <Button Classes="BtnPrimary" HorizontalAlignment="Center"
+                    Command="{Binding OpenAddPickerCommand}" ToolTip.Tip="添加插件条目">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Text="＋" VerticalAlignment="Center" />
+                    <TextBlock Text="添加插件条目" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <TextBlock Text="{Binding EmptyHint}" FontSize="11.5" TextAlignment="Center"
+                       TextWrapping="Wrap" Foreground="{DynamicResource DskText3Brush}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>
