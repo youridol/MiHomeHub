@@ -31,6 +31,9 @@ public sealed class MideaDeviceConfig
 
     public string Model { get; set; } = "";
 
+    /// <summary>整机 SN（32 位）：UDP 发现或云登录带入，用于把云端 Token/Key 精确匹配到本设备。</summary>
+    public string Sn { get; set; } = "";
+
     /// <summary>所在房间：LAN 发现拿不到房间（来自美的账号云端），默认归到「美的设备」分组，可在配置里改。</summary>
     public string Room { get; set; } = "美的设备";
 
@@ -53,6 +56,12 @@ public sealed class PluginsConfig
 
     /// <summary>美的空调插件是否启用（默认开启：启动即自动发现本地美的设备）。</summary>
     public bool MideaEnabled { get; set; } = true;
+
+    /// <summary>美的账号（仅用于配置时自动获取 Token/Key；配置完成后可删除，设备走局域网不受影响）。</summary>
+    public string MideaAccount { get; set; } = "";
+
+    /// <summary>美的账号密码（同上，仅配置期使用；删除账号时一并清空）。</summary>
+    public string MideaPassword { get; set; } = "";
 
     public List<MideaDeviceConfig> MideaDevices { get; set; } = new();
 }

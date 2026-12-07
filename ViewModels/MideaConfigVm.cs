@@ -31,18 +31,32 @@ public partial class MideaConfigVm : ObservableObject
     [ObservableProperty] private string _editKey = "";
     [ObservableProperty] private string _editDeviceId = "0";
     [ObservableProperty] private string _editModel = "";
+    [ObservableProperty] private string _editSn = "";
     [ObservableProperty] private string _editRoom = "美的设备";
     [ObservableProperty] private string _editType = "172";
     [ObservableProperty] private string _editProtocol = "3";
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private bool _isDiscovering;
 
+    [ObservableProperty] private string _cloudAccount = "";
+    [ObservableProperty] private string _cloudPassword = "";
+    [ObservableProperty] private string _cloudStatus = "可选：登录美的账号自动获取 Token/Key（获取后可删除账号）";
+    [ObservableProperty] private bool _isLoggingIn;
+
     public bool HasSelection => Selected != null;
 
     /// <summary>关闭回调，由窗口挂上。</summary>
     public Action? CloseRequested { get; set; }
 
-    public MideaConfigVm() => Reload();
+    public MideaConfigVm()
+    {
+        Reload();
+        var cfg = PluginManager.Current.Config;
+        CloudAccount = cfg.MideaAccount;
+        CloudPassword = cfg.MideaPassword;
+        if (!string.IsNullOrEmpty(cfg.MideaAccount))
+            CloudStatus = "已保存美的账号；点「登录获取 Token/Key」刷新（之后可删除账号）";
+    }
 
     public void Reload()
     {
@@ -70,6 +84,7 @@ public partial class MideaConfigVm : ObservableObject
         EditKey = c.Key;
         EditDeviceId = c.DeviceId.ToString();
         EditModel = c.Model;
+        EditSn = c.Sn;
         EditRoom = string.IsNullOrWhiteSpace(c.Room) ? "美的设备" : c.Room;
         EditType = c.Type.ToString();
         EditProtocol = c.Protocol.ToString();
@@ -83,6 +98,7 @@ public partial class MideaConfigVm : ObservableObject
         LoadForm(new MideaDeviceConfig { Name = "" });
         EditName = "美的空调";
         EditRoom = "美的设备";
+        EditSn = "";
         StatusText = "填写 IP / Token / Key 后保存";
         OnPropertyChanged(nameof(HasSelection));
     }
@@ -112,6 +128,7 @@ public partial class MideaConfigVm : ObservableObject
         cfg.Key = EditKey.Trim();
         cfg.DeviceId = long.TryParse(EditDeviceId, out var id) ? id : 0;
         cfg.Model = EditModel.Trim();
+        cfg.Sn = EditSn.Trim();
         cfg.Room = string.IsNullOrWhiteSpace(EditRoom) ? "美的设备" : EditRoom.Trim();
         cfg.Type = int.TryParse(EditType, out var type) ? type : 0xAC;
         cfg.Protocol = int.TryParse(EditProtocol, out var proto) ? proto : 3;
@@ -167,12 +184,91 @@ public partial class MideaConfigVm : ObservableObject
         EditPort = d.Port.ToString();
         EditDeviceId = d.DeviceId.ToString();
         EditModel = d.Model;
+        EditSn = d.Sn;
         EditType = d.Type.ToString();
         EditProtocol = d.Protocol.ToString();
         if (string.IsNullOrWhiteSpace(EditName) || EditName == "美的空调")
             EditName = $"{MideaDeviceCatalog.TypeName(d.Type)} {(string.IsNullOrWhiteSpace(d.Model) ? "" : d.Model)}".Trim();
         if (string.IsNullOrWhiteSpace(EditRoom)) EditRoom = "美的设备";
         StatusText = "已填入发现信息，补全 Token / Key 后点保存";
+    }
+
+    [RelayCommand]
+    private async Task CloudLogin()
+    {
+        var account = (CloudAccount ?? "").Trim();
+        if (account.Length == 0 || string.IsNullOrEmpty(CloudPassword))
+        {
+            CloudStatus = "请输入美的账号和密码";
+            return;
+        }
+
+        IsLoggingIn = true;
+        CloudStatus = "登录美的账号中…";
+        try
+        {
+            var client = new MideaCloudClient();
+            if (!await client.LoginAsync(account, CloudPassword!))
+            {
+                CloudStatus = "登录失败：账号或密码错误，或被美的风控拦截";
+                return;
+            }
+
+            CloudStatus = "登录成功，正在读取设备…";
+            var devices = await client.GetAllDevicesAsync();
+            var cfgRoot = PluginManager.Current.Config;
+            var matched = 0;
+
+            foreach (var cfg in cfgRoot.MideaDevices)
+            {
+                MideaCloudDevice? hit = null;
+                if (!string.IsNullOrEmpty(cfg.Sn))
+                    hit = devices.FirstOrDefault(x => !string.IsNullOrEmpty(x.Sn) && x.Sn == cfg.Sn);
+                hit ??= devices.FirstOrDefault(x => x.Type == cfg.Type && (cfg.DeviceId == 0 || x.ApplianceCode == cfg.DeviceId));
+                if (hit is null) continue;
+
+                var tk = await client.GetTokenKeyAsync(hit.ApplianceCode);
+                if (tk is { } v)
+                {
+                    cfg.Token = v.token;
+                    cfg.Key = v.key;
+                }
+                if (string.IsNullOrWhiteSpace(cfg.Name)) cfg.Name = hit.Name;
+                if (string.IsNullOrWhiteSpace(cfg.Room) || cfg.Room == "美的设备")
+                    cfg.Room = string.IsNullOrWhiteSpace(hit.Room) ? "美的设备" : hit.Room;
+                if (string.IsNullOrWhiteSpace(cfg.Model)) cfg.Model = hit.Model;
+                if (string.IsNullOrEmpty(cfg.Sn)) cfg.Sn = hit.Sn;
+                matched++;
+            }
+
+            cfgRoot.MideaAccount = account;
+            cfgRoot.MideaPassword = CloudPassword!;
+            PluginManager.Current.ReloadMidea();
+            Reload();
+            CloudStatus = matched > 0
+                ? $"完成：已为 {matched} 台设备写入 Token/Key（可点「删除美的账号」）"
+                : "登录成功，但未匹配到已配置设备（请确认已发现设备，或先点「网络发现」）";
+        }
+        catch (Exception ex)
+        {
+            CloudStatus = "登录异常：" + ex.Message;
+        }
+        finally
+        {
+            IsLoggingIn = false;
+        }
+    }
+
+    [RelayCommand]
+    private void CloudDeleteAccount()
+    {
+        var cfg = PluginManager.Current.Config;
+        cfg.MideaAccount = "";
+        cfg.MideaPassword = "";
+        PluginConfigStore.Save(cfg);
+        CloudAccount = "";
+        CloudPassword = "";
+        CloudStatus = "已删除美的账号；设备 Token/Key 已保留，不影响局域网使用";
     }
 
     [RelayCommand]

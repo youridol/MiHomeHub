@@ -75,6 +75,7 @@ public sealed class MideaPlugin : IPlugin
                     Port = d.Port,
                     Type = d.Type,
                     Model = d.Model,
+                    Sn = d.Sn,
                     DeviceId = d.DeviceId,
                     Protocol = d.Protocol,
                     Room = "美的设备",
