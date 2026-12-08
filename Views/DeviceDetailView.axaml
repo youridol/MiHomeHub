@@ -1463,19 +1463,19 @@
             <StackPanel Spacing="12"
                         Classes.ctl-off="{Binding !DrawerDevice.IsOnline}"
                         IsEnabled="{Binding DrawerDevice.IsOnline}"
-                        IsVisible="{Binding DrawerDevice.AcSchema, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        IsVisible="{Binding HasDrawerAcSchema}">
                 <Border Classes="DrCard">
                     <!-- 标题与档位条同一行：模式、风速这种一行放得下的，就和「目标温度」一样左标题右控件 -->
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14" IsEnabled="{Binding DrawerDevice.IsOnline}">
                         <TextBlock Text="模式" FontSize="12.5" Foreground="{DynamicResource Text2Brush}"
                                    VerticalAlignment="Center" />
                         <Border Classes="SegTrack" Grid.Column="1">
-                            <ItemsControl ItemsSource="{Binding DrawerDevice.AcSchema.Modes}"
+                            <ItemsControl ItemsSource="{Binding DrawerAcSchema.Modes}"
                                           ItemTemplate="{StaticResource AcModeOptionTemplate}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
                                         <!-- 列数 = 模式数：4 个模式就 4 列，右侧不留空格 -->
-                                        <UniformGrid Columns="{Binding DrawerDevice.AcSchema.Modes.Count}" />
+                                        <UniformGrid Columns="{Binding DrawerAcSchema.Modes.Count}" />
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                             </ItemsControl>
@@ -1489,9 +1489,9 @@
                         <!-- 温度步进器：和色温量程、场景数值同一个控件，双击数字即可手输 -->
                         <ctl:NumberStepper Grid.Column="1" IsPlain="True" VerticalAlignment="Center"
                                            Value="{Binding DrawerDevice.AcTargetTempInput, Mode=TwoWay}"
-                                           Minimum="{Binding DrawerDevice.AcSchema.TempMin}"
-                                           Maximum="{Binding DrawerDevice.AcSchema.TempMax}"
-                                           Step="{Binding DrawerDevice.AcSchema.TempStep}"
+                                           Minimum="{Binding DrawerAcSchema.TempMin}"
+                                           Maximum="{Binding DrawerAcSchema.TempMax}"
+                                           Step="{Binding DrawerAcSchema.TempStep}"
                                            Unit="℃"
                                            ValueWidth="56" ValueFontSize="15.5"
                                            ValueFontWeight="Bold" />
@@ -1503,8 +1503,8 @@
                                    VerticalAlignment="Center" />
                         <!-- 档位条：档位属性型空调（标准 fan-level），轨道底只包档位条 -->
                         <Border Classes="SegTrack" Grid.Column="1"
-                                IsVisible="{Binding DrawerDevice.AcSchema.HasFanLevels}">
-                            <ctl:FanSpeedGauge Options="{Binding DrawerDevice.AcSchema.Fans}"
+                                IsVisible="{Binding DrawerAcSchema.HasFanLevels}">
+                            <ctl:FanSpeedGauge Options="{Binding DrawerAcSchema.Fans}"
                                                Value="{Binding DrawerDevice.AcFanLevel}"
                                                SelectCommand="{Binding SetAcFanCommand}"
                                                BarBrush="{DynamicResource Surface5Brush}"
@@ -1513,7 +1513,7 @@
                         <!-- 动作型风速：红外遥控器只有升/降档动作，两枚靠左、固定尺寸的独立小按钮 -->
                         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
                                     HorizontalAlignment="Right" VerticalAlignment="Center"
-                                    IsVisible="{Binding DrawerDevice.AcSchema.HasFanActions}">
+                                    IsVisible="{Binding DrawerAcSchema.HasFanActions}">
                             <Button Classes="FanStep" ToolTip.Tip="风速降一档"
                                     Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SetAcFanDownCommand}">
                                 <Path Width="10" Height="2" Stretch="None"
@@ -1536,7 +1536,7 @@
                            IsVisible="{Binding !DrawerDevice.IsOn}" />
             </StackPanel>
             <TextBlock Classes="Hint" Text="未获取到该空调的控制参数，暂无法调节"
-                       IsVisible="{Binding DrawerDevice.AcSchema, Converter={x:Static ObjectConverters.IsNull}}" />
+                       IsVisible="{Binding DrawerAcSchemaMissing}" />
         </StackPanel>
         <!-- 风扇：风速档 + 摆风 + 模式（全部按设备规格生成，不同型号服务/piid 都不同） -->
         <StackPanel Spacing="12" IsVisible="{Binding DrawerDevice.IsFan}">

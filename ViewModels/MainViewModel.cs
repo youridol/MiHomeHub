@@ -978,6 +978,7 @@ public partial class MainViewModel : ObservableObject
                 RebuildRooms();
                 ApplyFilter();
                 RebuildHomeGroups();
+                RefreshDesktopAcs();
                 UpdateStats();
             }
             catch

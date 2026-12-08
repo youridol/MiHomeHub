@@ -20,6 +20,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MiHomeHub.Models;
 using MiHomeHub.Services;
+using MiHomeHub.Services.Plugins;
 using MiHomeHub.Services.CameraMedia;
 using QRCoder;
 
@@ -96,10 +97,25 @@ public partial class MainViewModel : ObservableObject
     /// <summary>音箱信息尚未就绪：托盘里先画骨架，等设备表和音箱候选到达再换成真控件。</summary>
     public bool TraySpeakerPending => SyncPending && !HasSpeaker;
 
+    /// <summary>
+    /// 桌面空调候选池：米家云设备 + 插件设备（美的等）。
+    /// 插件设备只进可见清单，不进云端缓存，所以这里单独并一份，按 did 去重。
+    /// </summary>
+    private IReadOnlyList<MijiaDevice> AcDevicesSnapshot()
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var list = new List<MijiaDevice>();
+        foreach (var d in _allDevices)
+            if (d.IsAc && (string.IsNullOrEmpty(d.Did) || seen.Add(d.Did))) list.Add(d);
+        foreach (var d in PluginManager.Current.Devices)
+            if (d.IsAc && (string.IsNullOrEmpty(d.Did) || seen.Add(d.Did))) list.Add(d);
+        return list;
+    }
+
     /// <summary>桌面空调绑定的那台设备；did 失效或家里没空调时为 null。</summary>
     public MijiaDevice? DesktopAc =>
         SelectedDesktopAcValue is string did
-            ? _allDevices.FirstOrDefault(d => d.IsAc && d.Did == did)
+            ? AcDevicesSnapshot().FirstOrDefault(d => d.IsAc && d.Did == did)
             : null;
 
     /// <summary>桌面空调组件是否有可控制的设备（加载期由 SyncPending 兜底显示骨架）。</summary>
@@ -281,7 +297,7 @@ public partial class MainViewModel : ObservableObject
     /// <summary>重建桌面空调候选：优先保留上次绑定的 did，没有则取第一台空调并落盘。</summary>
     private void RefreshDesktopAcs()
     {
-        var acs = OrderDevices(_allDevices.Where(d => d.IsAc)).ToList();
+        var acs = OrderDevices(AcDevicesSnapshot()).ToList();
         HasDesktopAc = acs.Count > 0;
         var wanted = AppSettingsStore.DesktopAcDid;
 

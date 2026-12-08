@@ -114,7 +114,9 @@ public sealed class MideaPlugin : IPlugin
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
 
-        foreach (var cfg in _config.MideaDevices.Where(d => !string.IsNullOrWhiteSpace(d.Ip)))
+        // 云端登录新增的设备可能还没发现局域网 IP；也先建出来上主页（离线、可后续补填）。
+        // 只有配置完整（IP + Token + Key）的才真正发起连接与轮询。
+        foreach (var cfg in _config.MideaDevices)
         {
             var client = new MideaAirConditioner(cfg);
             var entity = new PluginAcEntity { Id = cfg.Id, PluginId = Id, Name = DisplayName(cfg) };
@@ -123,7 +125,6 @@ public sealed class MideaPlugin : IPlugin
             _clients.Add(client);
             _entities.Add(entity);
             _devices.Add(device);
-            // 缺 Token/Key 的设备也先建出来上主页（离线、可后续补填）；配全了才真正连。
             if (cfg.IsComplete) _ = Task.Run(() => client.RunAsync(token), token);
         }
 
@@ -141,6 +142,26 @@ public sealed class MideaPlugin : IPlugin
         _cts = null;
         foreach (var client in _clients) client.Dispose();
         _clients.Clear();
+    }
+
+    /// <summary>
+    /// 详情抽屉 / 桌面控制窗拿到设备实例后，确保空调控制参数仍在。
+    /// 插件设备换代会新建 MijiaDevice；若旧实例或绑定路径把 AcSchema 丢了，
+    /// 这里按 plugins.json 里的类型补回同一套标准面板参数，避免出现「未获取到控制参数」。
+    /// </summary>
+    public bool EnsureAcSchema(MijiaDevice device)
+    {
+        if (device.AcSchema is { Valid: true }) return true;
+        if (!device.IsPluginDevice) return false;
+
+        var cfg = _config.MideaDevices.FirstOrDefault(d =>
+            string.Equals("midea:" + d.Id, device.Did, StringComparison.Ordinal));
+        if (cfg is null) return false;
+
+        var schema = MideaDeviceCatalog.BuildAcSchema(cfg.Type);
+        if (schema is null) return false;
+        device.AcSchema = schema;
+        return true;
     }
 
     /// <summary>显示名：用户填了就用；否则「类型名 + 型号」。</summary>

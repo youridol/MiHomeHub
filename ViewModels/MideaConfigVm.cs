@@ -196,6 +196,8 @@ public partial class MideaConfigVm : ObservableObject
     [RelayCommand]
     private async Task CloudLogin()
     {
+        if (IsLoggingIn) return;
+
         var account = (CloudAccount ?? "").Trim();
         if (account.Length == 0 || string.IsNullOrEmpty(CloudPassword))
         {
@@ -204,50 +206,33 @@ public partial class MideaConfigVm : ObservableObject
         }
 
         IsLoggingIn = true;
-        CloudStatus = "登录美的账号中…";
+        CloudStatus = "正在登录美的账号…";
         try
         {
-            var client = new MideaCloudClient();
-            if (!await client.LoginAsync(account, CloudPassword!))
+            var mgr = PluginManager.Current;
+            var result = await MideaAutoProvision.RunAsync(
+                mgr.Config, account, CloudPassword!, text => CloudStatus = text);
+
+            if (!result.LoginOk)
             {
-                CloudStatus = "登录失败：账号或密码错误，或被美的风控拦截";
+                CloudStatus = result.BuildSummary();
                 return;
             }
 
-            CloudStatus = "登录成功，正在读取设备…";
-            var devices = await client.GetAllDevicesAsync();
-            var cfgRoot = PluginManager.Current.Config;
-            var matched = 0;
-
-            foreach (var cfg in cfgRoot.MideaDevices)
+            if (result.CloudDevices == 0)
             {
-                MideaCloudDevice? hit = null;
-                if (!string.IsNullOrEmpty(cfg.Sn))
-                    hit = devices.FirstOrDefault(x => !string.IsNullOrEmpty(x.Sn) && x.Sn == cfg.Sn);
-                hit ??= devices.FirstOrDefault(x => x.Type == cfg.Type && (cfg.DeviceId == 0 || x.ApplianceCode == cfg.DeviceId));
-                if (hit is null) continue;
-
-                var tk = await client.GetTokenKeyAsync(hit.ApplianceCode);
-                if (tk is { } v)
-                {
-                    cfg.Token = v.token;
-                    cfg.Key = v.key;
-                }
-                if (string.IsNullOrWhiteSpace(cfg.Name)) cfg.Name = hit.Name;
-                if (string.IsNullOrWhiteSpace(cfg.Room) || cfg.Room == "美的设备")
-                    cfg.Room = string.IsNullOrWhiteSpace(hit.Room) ? "美的设备" : hit.Room;
-                if (string.IsNullOrWhiteSpace(cfg.Model)) cfg.Model = hit.Model;
-                if (string.IsNullOrEmpty(cfg.Sn)) cfg.Sn = hit.Sn;
-                matched++;
+                CloudStatus = "登录成功，但云端没有设备；请确认账号下已绑定美的设备，或点「网络发现」添加本地设备";
+                return;
             }
 
-            cfgRoot.MideaAccount = account;
-            cfgRoot.MideaPassword = CloudPassword!;
-            PluginManager.Current.ReloadMidea();
+            // 账号只在登录成功后落盘；设备清单、Token/Key、房间已由编排器写入配置。
+            mgr.Config.MideaAccount = account;
+            mgr.Config.MideaPassword = CloudPassword!;
+            // 登录成功即自动启用插件，让设备立刻上屏，不需要用户再手点开关。
+            if (!mgr.MideaEnabled) mgr.MideaEnabled = true;
+            mgr.ReloadMidea();
             Reload();
-            CloudStatus = matched > 0
-                ? $"完成：已为 {matched} 台设备写入 Token/Key（可点「删除美的账号」）"
-                : "登录成功，但未匹配到已配置设备（请确认已发现设备，或先点「网络发现」）";
+            CloudStatus = result.BuildSummary() + "（可点「删除美的账号」）";
         }
         catch (Exception ex)
         {

@@ -207,6 +207,9 @@ public partial class MainViewModel
 
     partial void OnDrawerDeviceChanged(MijiaDevice? value)
     {
+        OnPropertyChanged(nameof(DrawerAcSchema));
+        OnPropertyChanged(nameof(HasDrawerAcSchema));
+        OnPropertyChanged(nameof(DrawerAcSchemaMissing));
         OnPropertyChanged(nameof(ShowCameraPanel));
         OnPropertyChanged(nameof(ShowPowerWarn));
         OnPropertyChanged(nameof(PowerWarnText));

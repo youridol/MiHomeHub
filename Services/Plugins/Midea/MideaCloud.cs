@@ -14,8 +14,16 @@ using System.Threading.Tasks;
 
 namespace MiHomeHub.Services.Plugins.Midea;
 
-/// <summary>美的云上的一台设备（登录后拉到的名称/房间/型号/SN 等）。</summary>
-public sealed record MideaCloudDevice(string Name, string Room, int Type, string Sn, string Model, bool Online, long ApplianceCode);
+/// <summary>美的云上的一台设备（登录后拉到的名称/房间/型号/SN/所属家庭等）。</summary>
+public sealed record MideaCloudDevice(
+    string Name,
+    string Room,
+    int Type,
+    string Sn,
+    string Model,
+    bool Online,
+    long ApplianceCode,
+    string HomeId);
 
 /// <summary>
 /// 美的美居账号云端：账号密码登录 → 家庭/设备列表 → 每台设备的 Token/Key。
@@ -111,14 +119,18 @@ public sealed class MideaCloudClient
             foreach (var r in rooms)
             {
                 if (r is not JsonObject ro) continue;
-                var roomName = ro["name"]?.GetValue<string>() ?? "美的设备";
+                var roomName = ro["name"]?.GetValue<string>()
+                               ?? ro["roomName"]?.GetValue<string>()
+                               ?? "美的设备";
                 if (ro["applianceList"] is not JsonArray apps) continue;
                 foreach (var a in apps)
                 {
                     if (a is not JsonObject ao) continue;
                     try
                     {
-                        var typeHex = ao["type"]?.GetValue<string>() ?? "0";
+                        var typeHex = (ao["type"]?.GetValue<string>() ?? "0").Trim();
+                        // 兼容 "AC" 与 "0xAC" 两种写法；0x 前缀直接喂 Convert 会抛，整台设备会被跳过。
+                        if (typeHex.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) typeHex = typeHex[2..];
                         var type = Convert.ToInt32(typeHex, 16);
                         var snEnc = ao["sn"]?.GetValue<string>();
                         var sn = string.IsNullOrEmpty(snEnc) ? "" : _sec.AesDecrypt(snEnc);
@@ -126,9 +138,11 @@ public sealed class MideaCloudClient
                         var model = ao["productModel"]?.GetValue<string>();
                         if (string.IsNullOrEmpty(model)) model = sn8;
                         var code = ao["applianceCode"] is null ? 0L : long.Parse(ao["applianceCode"]!.ToString());
+                        var applianceRoom = ao["roomName"]?.GetValue<string>();
                         result.Add(new MideaCloudDevice(
                             ao["name"]?.GetValue<string>() ?? $"美的设备 {model}",
-                            roomName, type, sn, model ?? "", ao["onlineStatus"]?.ToString() == "1", code));
+                            string.IsNullOrWhiteSpace(applianceRoom) ? roomName : applianceRoom,
+                            type, sn, model ?? "", ao["onlineStatus"]?.ToString() == "1", code, homeId));
                     }
                     catch
                     {
@@ -148,29 +162,67 @@ public sealed class MideaCloudClient
         return all;
     }
 
-    /// <summary>取一台设备的 Token/Key（method 1 优先，回退 2）。</summary>
-    public async Task<(string token, string key)?> GetTokenKeyAsync(long applianceCode, CancellationToken ct = default)
+    /// <summary>
+    /// 取一台设备的 Token/Key（method 1 优先，回退 2）。
+    /// 美的网关已下线 v1 getToken；优先走 v2（需 homegroupId + applianceCodes 列表），
+    /// v2 无结果再回退 v1，兼容仍服务 v1 的账号。
+    /// </summary>
+    public async Task<(string token, string key)?> GetTokenKeyAsync(
+        long applianceCode,
+        string? homeId = null,
+        CancellationToken ct = default)
     {
         (string token, string key)? fallback = null;
+
         foreach (var method in new[] { 1, 2 })
         {
             var udpId = _sec.UdpId(applianceCode, method);
             if (string.IsNullOrEmpty(udpId)) continue;
-            var resp = await ApiAsync("/v1/iot/secure/getToken", new JsonObject { ["udpid"] = udpId }, ct);
-            if (resp?["tokenlist"] is not JsonArray tokens) continue;
-            foreach (var t in tokens)
-            {
-                if (t is not JsonObject to || to["udpId"]?.ToString() != udpId) continue;
-                var token = to["token"]?.GetValue<string>()?.ToLowerInvariant() ?? "";
-                var key = to["key"]?.GetValue<string>()?.ToLowerInvariant() ?? "";
-                if (token.Length > 0 && key.Length > 0)
-                {
-                    if (method == 1) return (token, key);
-                    fallback ??= (token, key);
-                }
-            }
+
+            var codes = new JsonArray();
+            codes.Add(JsonValue.Create(applianceCode.ToString()));
+            var data = new JsonObject { ["udpid"] = udpId, ["applianceCodes"] = codes };
+            if (!string.IsNullOrWhiteSpace(homeId)) data["homegroupId"] = homeId;
+
+            var resp = await ApiAsync("/v2/iot/secure/getToken", data, ct);
+            var tk = ParseToken(resp, udpId);
+            if (tk is not { } v) continue;
+            if (method == 1) return v;
+            fallback ??= v;
         }
+
+        foreach (var method in new[] { 1, 2 })
+        {
+            var udpId = _sec.UdpId(applianceCode, method);
+            if (string.IsNullOrEmpty(udpId)) continue;
+
+            var data = new JsonObject
+            {
+                ["udpid"] = udpId,
+                ["applianceCodes"] = applianceCode.ToString(),
+            };
+            var resp = await ApiAsync("/v1/iot/secure/getToken", data, ct);
+            var tk = ParseToken(resp, udpId);
+            if (tk is not { } v) continue;
+            if (method == 1) return v;
+            fallback ??= v;
+        }
+
         return fallback;
+    }
+
+    private static (string token, string key)? ParseToken(JsonObject? resp, string udpId)
+    {
+        if (resp?["tokenlist"] is not JsonArray tokens) return null;
+        (string token, string key)? result = null;
+        foreach (var t in tokens)
+        {
+            if (t is not JsonObject to || to["udpId"]?.ToString() != udpId) continue;
+            var token = to["token"]?.GetValue<string>()?.ToLowerInvariant() ?? "";
+            var key = to["key"]?.GetValue<string>()?.ToLowerInvariant() ?? "";
+            if (token.Length > 0 && key.Length > 0) result = (token, key);
+        }
+        return result;
     }
 
     private async Task<JsonObject?> ApiAsync(string endpoint, JsonObject data, CancellationToken ct)

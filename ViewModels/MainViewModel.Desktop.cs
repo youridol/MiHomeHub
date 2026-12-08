@@ -237,6 +237,7 @@ public partial class MainViewModel : IDeviceCardHost
     /// <summary>点分区里的设备卡片：复用抽屉那套设备详情（规格面板 + 属性回填），只是换到弹窗里展示。</summary>
     public void ShowDevicePanel(MijiaDevice device)
     {
+        EnsurePluginAcSchema(device);
         DrawerDevice = device;
         InfoDevice = device;
         IsDevicePanelOpen = true;

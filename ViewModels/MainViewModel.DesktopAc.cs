@@ -22,6 +22,37 @@ public partial class MainViewModel
     private async Task DesktopAcTogglePower()
     {
         var d = DesktopAc;
+        if (d is { IsPluginDevice: true, Plugin: not null })
+        {
+            if (d.IsBusy) return;
+            if (!d.HasPower)
+            {
+                Log($"{d.Name} 规格里没有整机开关");
+                return;
+            }
+
+            var turnOn = !d.IsOn;
+            d.IsBusy = true;
+            d.IsOn = turnOn;
+            d.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+            try
+            {
+                await d.Plugin.SetPowerAsync(turnOn);
+                Log($"{d.Name} {(turnOn ? "已开启" : "已关闭")}");
+            }
+            catch (Exception ex)
+            {
+                d.IsOn = !turnOn;
+                Log($"开关空调失败：{ex.Message}");
+            }
+            finally
+            {
+                d.IsBusy = false;
+                UpdateStats();
+            }
+            return;
+        }
+
         if (_client == null || d is not { IsOnline: true })
         {
             Log("空调离线或未选中，指令未下发");
@@ -65,6 +96,20 @@ public partial class MainViewModel
     private async Task DesktopAcSetMode(int mode)
     {
         var d = DesktopAc;
+        if (d is { IsPluginDevice: true, Plugin: not null })
+        {
+            if (d.AcSchema is not { Valid: true })
+            {
+                Log($"{d.Name} 缺少控制参数，模式未下发");
+                return;
+            }
+            d.AcMode = mode;
+            d.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+            try { await d.Plugin.SetModeAsync(mode); Log($"{d.Name} 模式 → {mode}"); }
+            catch (Exception ex) { Log($"设置空调模式失败：{ex.Message}"); }
+            return;
+        }
+
         if (_client == null || d is not { IsOnline: true })
         {
             Log("空调离线或未选中，指令未下发");
@@ -93,6 +138,22 @@ public partial class MainViewModel
     private async Task DesktopAcSetTemp(double temp)
     {
         var d = DesktopAc;
+        if (d is { IsPluginDevice: true, Plugin: not null })
+        {
+            if (d.AcSchema is not { Valid: true } s0)
+            {
+                Log($"{d.Name} 缺少控制参数，温度未下发");
+                return;
+            }
+            var next0 = Math.Round(Math.Clamp(temp, s0.TempMin, s0.TempMax) / s0.TempStep) * s0.TempStep;
+            if (Math.Abs(next0 - d.AcTargetTemp) < s0.TempStep / 2) return;
+            d.AcTargetTemp = next0;
+            d.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+            try { await d.Plugin.SetTargetAsync(next0); Log($"{d.Name} 温度 → {next0:0.#}℃"); }
+            catch (Exception ex) { Log($"设置空调温度失败：{ex.Message}"); }
+            return;
+        }
+
         if (_client == null || d is not { IsOnline: true }) return;
         if (d.AcSchema is not { Valid: true } s)
         {
@@ -120,6 +181,20 @@ public partial class MainViewModel
     private async Task DesktopAcSetFan(int level)
     {
         var d = DesktopAc;
+        if (d is { IsPluginDevice: true, Plugin: not null })
+        {
+            if (d.AcSchema is not { Valid: true })
+            {
+                Log($"{d.Name} 缺少控制参数，风速未下发");
+                return;
+            }
+            d.AcFanLevel = level;
+            d.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+            try { await d.Plugin.SetFanLevelAsync(level); Log($"{d.Name} 风速档 → {level}"); }
+            catch (Exception ex) { Log($"设置空调风速失败：{ex.Message}"); }
+            return;
+        }
+
         if (_client == null || d is not { IsOnline: true })
         {
             Log("空调离线或未选中，指令未下发");
@@ -176,7 +251,7 @@ public partial class MainViewModel
         _desktopAcFollowSettled = true;
         if (DesktopAc is { IsOnline: true, IsOn: true }) return;
 
-        var running = OrderDevices(_allDevices.Where(d => d.IsAc && d.IsOnline && d.IsOn))
+        var running = OrderDevices(AcDevicesSnapshot().Where(d => d.IsAc && d.IsOnline && d.IsOn))
             .FirstOrDefault(d => !Equals(d.Did, SelectedDesktopAcValue));
         FollowRunningAc(running);
     }

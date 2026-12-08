@@ -1166,11 +1166,28 @@ public partial class MainViewModel : ObservableObject
     private readonly Dictionary<SpecPropVm, IDisposable> _specCommitTimers = new();
     private IDisposable? _actionConfirmTimer;
 
+    /// <summary>插件空调进详情 / 桌面控制窗前补齐控制参数，避免旧实例或换代后丢失 AcSchema。</summary>
+    private static void EnsurePluginAcSchema(MijiaDevice device)
+    {
+        if (device is { IsPluginDevice: true, IsAc: true, AcSchema: null })
+            MiHomeHub.Services.Plugins.PluginManager.Current.Midea.EnsureAcSchema(device);
+    }
+
+    /// <summary>抽屉当前空调控制参数：XAML 直接绑这一份，避开复合路径刷新滞后。</summary>
+    public AcControlSchema? DrawerAcSchema => DrawerDevice?.AcSchema;
+
+    /// <summary>抽屉当前这台空调是否已就位控制参数：供 XAML 用简单布尔量绑定，避开复合路径刷新滞后。</summary>
+    public bool HasDrawerAcSchema => DrawerDevice?.AcSchema is { Valid: true };
+
+    /// <summary>抽屉当前这台是空调但控制参数缺失：只在这种情况显示「暂无法调节」提示。</summary>
+    public bool DrawerAcSchemaMissing => DrawerDevice is { IsAc: true } && DrawerDevice.AcSchema is not { Valid: true };
+
     [RelayCommand]
     private void OpenDrawer(MijiaDevice? device)
     {        // 按键卡点开的是父设备的详情：整台键位、命名、房间都在同一页里
         if (device?.ChannelCardParent is { } cardParent) device = cardParent;
         if (device == null) return;
+        EnsurePluginAcSchema(device);
         // 从「全屋灯光」这类清单里点进来：关详情只退回清单，清单本身要留着
         _drawerFromStatList = IsStatListOpen;
         // 换设备时先把上一台的画面停掉：解码线程和画面源都只服务一台摄像机

@@ -2,6 +2,7 @@
 [Bb]in/
 [Oo]bj/
 [Oo]ut/
+tmp/
 [Ll]og/
 [Ll]ogs/
 *.log
@@ -89,6 +90,7 @@ desktop.ini
 
 # 编辑器/合并残留
 *.bak
+*.bak-diag
 *.orig
 *.rej
 

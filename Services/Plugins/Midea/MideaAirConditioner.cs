@@ -101,7 +101,7 @@ internal sealed class MideaAirConditioner : IDisposable
                 await LoopAsync(ct);
             }
             catch (OperationCanceledException) { break; }
-            catch
+            catch (Exception ex)
             {
                 OnlineChanged?.Invoke(false);
             }
@@ -143,6 +143,9 @@ internal sealed class MideaAirConditioner : IDisposable
         var response = buffer[8..72];
         var key = Convert.FromHexString(_cfg.Key);
         _security.DeriveTcpKey(response, key);
+        // 关键：握手成功后必须标记已认证，否则查询 / 心跳 / 控制全部被发送前的
+        // `!_authenticated` 静默丢掉；设备收不到心跳，约 30 秒后主动断开。
+        _authenticated = true;
     }
 
     private async Task LoopAsync(CancellationToken ct)
@@ -167,10 +170,16 @@ internal sealed class MideaAirConditioner : IDisposable
             }
 
             if (_stream is null) throw new InvalidOperationException("连接已断开");
-            var readTask = _stream.ReadAsync(tmp, 0, tmp.Length, ct);
-            var finished = await Task.WhenAny(readTask, Task.Delay(1000, ct));
-            if (finished != readTask) continue;
-            var count = await readTask;
+            if (_tcp?.Client is not { } socket) throw new InvalidOperationException("连接已断开");
+            // 单路读：先 Poll，确认有数据或对端已关才 ReadAsync。
+            // 此前每秒新开一个 ReadAsync 而旧读还挂着，同一流上并发读会丢包 / 触发连接异常。
+            if (!socket.Poll(0, SelectMode.SelectRead))
+            {
+                try { await Task.Delay(200, ct); }
+                catch (OperationCanceledException) { break; }
+                continue;
+            }
+            var count = await _stream.ReadAsync(tmp, 0, tmp.Length, ct);
             if (count <= 0) throw new InvalidOperationException("连接被设备关闭");
             buffer.AddRange(tmp[..count]);
             ProcessBuffer(buffer);

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <!-- 目标平台归类（提前到最前面，下面的 ItemGroup 条件都依赖它）：
        摄像头画面源按目标平台挑一份内嵌：Windows 用 go2rtc.exe（本地构建版），
@@ -106,6 +106,10 @@
     <Compile Remove="installer\**\*.cs" />
     <Compile Remove="installer\**\obj\**" />
     <Compile Remove="installer\**\bin\**" />
+    <!-- 本任务临时测试/构建验证目录，自带 Main，不能混进主程序编译 -->
+    <Compile Remove="tmp\**" />
+    <!-- 插件纯逻辑测试工程（自带 Main），不能混进主程序编译 -->
+    <Compile Remove="tests\**" />
   </ItemGroup>
 
   <ItemGroup>
@@ -144,5 +148,3 @@
   </ItemGroup>
 
 </Project>
-
-
