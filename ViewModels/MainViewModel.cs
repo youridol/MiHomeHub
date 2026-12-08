@@ -3138,6 +3138,11 @@ public partial class MainViewModel : ObservableObject
             var haveDids = new HashSet<string>(_visibleDevices.Select(d => d.Did), StringComparer.Ordinal);
             foreach (var pd in pluginDevices)
                 if (!haveDids.Contains(pd.Did)) _visibleDevices.Add(pd);
+            // 插件设备只进 _visibleDevices、不在 _allDevices：这里补套本机房间覆盖，
+            // 否则在界面改插件空调的房间，重启后会退回 plugins.json 里的旧房间。
+            foreach (var pd in pluginDevices)
+                if (AppSettingsStore.TryGetRoomOverride(pd.Did, out var roomOverride))
+                    pd.SetRoomName(roomOverride);
         }
 
         // 单独隐藏状态只认 did：设备实例换代（缓存上屏 / 刷新合并）后重新标一遍
