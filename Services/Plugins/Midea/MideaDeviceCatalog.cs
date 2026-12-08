@@ -54,6 +54,7 @@ internal static class MideaDeviceCatalog
         schema.Fans.Add(new AcOptionItem { Value = 1, Label = "低" });
         schema.Fans.Add(new AcOptionItem { Value = 2, Label = "中" });
         schema.Fans.Add(new AcOptionItem { Value = 3, Label = "高" });
+        schema.HasSwing = true; // 美的空调支持上下摆风（SetSwingAsync）
         return schema;
     }
 }

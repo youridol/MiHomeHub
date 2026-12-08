@@ -439,6 +439,17 @@
                                    Foreground="{DynamicResource DskText2Brush}" />
                     </Grid>
                 </Border>
+
+                <!-- ===== 摆风行：插件空调（美的等）支持上下摆风 ===== -->
+                <Border Classes="AcRow" IsVisible="{Binding HasSwing}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBlock Text="上下摆风" FontSize="12" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource DskText2Brush}" />
+                        <ToggleButton Grid.Column="1" Classes="Switch" VerticalAlignment="Center"
+                                      IsChecked="{Binding AcSwingOn, Mode=TwoWay}"
+                                      Command="{Binding ToggleSwingCommand}" />
+                    </Grid>
+                </Border>
             </StackPanel>
         </StackPanel>
 

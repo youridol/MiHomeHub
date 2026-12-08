@@ -2047,6 +2047,9 @@ public partial class MijiaDevice : ObservableObject
     /// <summary>该空调的控制参数（按设备规格解析），决定抽屉里模式/温度/风速的显示与下发。</summary>
     [property: JsonIgnore] [ObservableProperty] private AcControlSchema? _acSchema;
 
+    /// <summary>空调：上下摆风是否开启（插件空调复用；米家规格空调一般不设）。</summary>
+    [property: JsonIgnore] [ObservableProperty] private bool _acSwingOn;
+
     partial void OnAcModeChanged(int value)
     {
         if (_acSchema == null) return;

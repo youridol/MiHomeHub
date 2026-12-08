@@ -19,6 +19,9 @@ public interface IPluginDeviceController
 
     Task SetFanLevelAsync(int level);
 
+    /// <summary>上下摆风开关。</summary>
+    Task SetSwingAsync(bool vertical);
+
     /// <summary>立即向插件设备请求一次最新状态（打开抽屉/控制窗时用，避免等后台轮询）。</summary>
     Task RequestStatusAsync();
 }

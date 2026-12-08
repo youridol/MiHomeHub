@@ -1531,6 +1531,17 @@
                         </StackPanel>
                     </Grid>
                 </Border>
+                <Border Classes="DrCard" IsVisible="{Binding DrawerAcSchema.HasSwing}">
+                    <Grid ColumnDefinitions="*,Auto" IsEnabled="{Binding DrawerDevice.IsOnline}">
+                        <TextBlock Text="上下摆风" FontSize="12.5" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource Text2Brush}" />
+                        <ToggleButton Grid.Column="1" Classes="Switch" VerticalAlignment="Center"
+                                      IsChecked="{Binding DrawerDevice.AcSwingOn, Mode=TwoWay}"
+                                      IsEnabled="{Binding DrawerDevice.IsOnline}"
+                                      Command="{Binding ToggleAcSwingCommand}"
+                                      CommandParameter="v" />
+                    </Grid>
+                </Border>
                 <TextBlock Classes="Hint" Foreground="{DynamicResource Accent2Brush}"
                            Text="空调未开机：温度/风速/模式需开机后调节"
                            IsVisible="{Binding !DrawerDevice.IsOn}" />

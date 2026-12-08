@@ -133,6 +133,19 @@ public partial class MainViewModel
         }
     }
 
+    /// <summary>桌面空调：上下摆风开关（插件空调）。</summary>
+    [RelayCommand]
+    private async Task DesktopAcToggleSwing()
+    {
+        var d = DesktopAc;
+        if (d is not { IsPluginDevice: true, Plugin: { } plugin }) return;
+        if (d.AcSchema is not { HasSwing: true }) return;
+        var on = d.AcSwingOn;
+        d.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+        try { await plugin.SetSwingAsync(on); Log($"{d.Name} 摆风 → {(on ? "开" : "关")}"); }
+        catch (Exception ex) { d.AcSwingOn = !on; Log($"设置摆风失败：{ex.Message}"); }
+    }
+
     /// <summary>桌面空调：目标温度直接设到指定值（滑杆松手提交）。</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task DesktopAcSetTemp(double temp)

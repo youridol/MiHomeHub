@@ -57,6 +57,9 @@ public sealed class AcControlSchema
     /// <summary>设备实际支持的风速档（来自 value-list），如 自动/一档…Max档。</summary>
     public List<AcOptionItem> Fans { get; } = new();
 
+    /// <summary>是否支持上下摆风（美的等局域网空调走插件下发；米家规格空调默认不设）。</summary>
+    public bool HasSwing { get; set; }
+
     /// <summary>有档位属性风速时才显示档位条；动作型风速（<see cref="HasFanActions"/>）出 +/- 按钮。</summary>
     public bool HasFanLevels => Fans.Count > 0;
 }

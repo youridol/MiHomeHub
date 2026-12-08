@@ -132,6 +132,16 @@ public partial class DesktopAcVm : DesktopZoneVm
 
     public bool HasFanOptions => FanOptions.Count > 0;
 
+    /// <summary>是否支持上下摆风（插件空调）。</summary>
+    public bool HasSwing => _ac?.AcSchema is { HasSwing: true };
+
+    /// <summary>上下摆风开关（TwoWay 绑定；写回当前空调的 AcSwingOn）。</summary>
+    public bool AcSwingOn
+    {
+        get => _ac?.AcSwingOn ?? false;
+        set { if (_ac != null) _ac.AcSwingOn = value; }
+    }
+
     /// <summary>当前风速档位值（风速档位条 ctl:FanSpeedGauge 直接绑这个）。</summary>
     public int FanLevel => _ac?.AcFanLevel ?? 0;
 
@@ -202,6 +212,7 @@ public partial class DesktopAcVm : DesktopZoneVm
             case nameof(MijiaDevice.AcMode):
             case nameof(MijiaDevice.AcTargetTemp):
             case nameof(MijiaDevice.AcFanLevel):
+            case nameof(MijiaDevice.AcSwingOn):
             case nameof(MijiaDevice.AcSchema):
                 RaiseAll();
                 break;
@@ -350,7 +361,8 @@ public partial class DesktopAcVm : DesktopZoneVm
                      nameof(TargetTempText), nameof(TempMin), nameof(TempMax), nameof(TempStep),
                      nameof(TargetTemp), nameof(TempRatio), nameof(ModeOptions), nameof(HasModeOptions),
                      nameof(FanOptions), nameof(HasFanOptions), nameof(FanLevel), nameof(ModeText),
-                     nameof(FanText), nameof(SchemaReady), nameof(HasPower)
+                     nameof(FanText), nameof(SchemaReady), nameof(HasPower),
+                     nameof(HasSwing), nameof(AcSwingOn)
                  })
         {
             OnPropertyChanged(name);
@@ -373,6 +385,10 @@ public partial class DesktopAcVm : DesktopZoneVm
     {
         if (value is int level) Main.DesktopAcSetFanCommand.Execute(level);
     }
+
+    /// <summary>上下摆风开关：转发主视图模型（下发路径与抽屉一致）。</summary>
+    [RelayCommand]
+    private void ToggleSwing() => Main.DesktopAcToggleSwingCommand.Execute(null);
 
     /// <summary>温度环里的加号：按规格步长往上一档（到顶就原地不动）。</summary>
     [RelayCommand]

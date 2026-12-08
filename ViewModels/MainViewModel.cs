@@ -3141,8 +3141,13 @@ public partial class MainViewModel : ObservableObject
             // 插件设备只进 _visibleDevices、不在 _allDevices：这里补套本机房间覆盖，
             // 否则在界面改插件空调的房间，重启后会退回 plugins.json 里的旧房间。
             foreach (var pd in pluginDevices)
+            {
                 if (AppSettingsStore.TryGetRoomOverride(pd.Did, out var roomOverride))
                     pd.SetRoomName(roomOverride);
+                // 插件设备改名覆盖同样要补：否则在界面改插件空调名字，重启会退回插件配置里的名字。
+                if (!string.IsNullOrEmpty(pd.Did) && AppSettingsStore.TryGetDeviceName(pd.Did, out var nameOverride))
+                    pd.SetDisplayName(nameOverride);
+            }
         }
 
         // 单独隐藏状态只认 did：设备实例换代（缓存上屏 / 刷新合并）后重新标一遍

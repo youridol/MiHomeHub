@@ -240,6 +240,7 @@ public sealed class MideaPlugin : IPlugin
         if (a.TryGetValue("mode", out v) && v is int m) d.AcMode = m is >= 0 and <= 4 ? m : 0;
         if (a.TryGetValue("target_temperature", out v) && v is double t) d.AcTargetTemp = t;
         if (a.TryGetValue("fan_speed", out v) && v is int f) d.AcFanLevel = PluginAcEntity.FanRawToLevel(f);
+        if (a.TryGetValue("swing_vertical", out v) && v is bool swv) d.AcSwingOn = swv;
         if (a.TryGetValue("indoor_temperature", out v) && v is double it) d.TemperatureC = it;
     }
 
@@ -260,6 +261,7 @@ public sealed class MideaPlugin : IPlugin
         public Task SetModeAsync(int mode) => _client.SetModeAsync(mode);
         public Task SetTargetAsync(double temp) => _client.SetTargetAsync(temp);
         public Task SetFanLevelAsync(int level) => _client.SetFanAsync(PluginAcEntity.FanLevelToRaw(level));
+        public Task SetSwingAsync(bool vertical) => _client.SetSwingAsync(vertical);
         public Task RequestStatusAsync() => _client.RequestStatusAsync();
     }
 }

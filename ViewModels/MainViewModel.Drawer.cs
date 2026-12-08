@@ -3067,6 +3067,27 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    /// <summary>空调上下摆风开关（插件空调）：按钮先翻本地态 TwoWay，失败再翻回。</summary>
+    [RelayCommand]
+    private async Task ToggleAcSwing(string? axis)
+    {
+        var d = DrawerDevice;
+        if (d is not { IsAc: true, Plugin: { } plugin }) return;
+        if (d.AcSchema is not { HasSwing: true }) return;
+        var on = d.AcSwingOn; // ToggleButton 已先翻本地态
+        d.PendingUntilMs = Environment.TickCount64 + SuppressMs;
+        try
+        {
+            await plugin.SetSwingAsync(on);
+            Log($"{d.Name} 摆风 → {(on ? "开" : "关")}");
+        }
+        catch (Exception ex)
+        {
+            d.AcSwingOn = !on;
+            Log($"设置摆风失败：{ex.Message}");
+        }
+    }
+
     /// <summary>空调目标温度：步进器写进来的绝对值在这里校准（步长与范围取设备规格）并立即下发。</summary>
     private async Task ApplyAcTargetTempAsync(MijiaDevice d, double target)
     {
