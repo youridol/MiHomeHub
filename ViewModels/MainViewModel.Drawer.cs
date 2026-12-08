@@ -1787,21 +1787,32 @@ public partial class MainViewModel : ObservableObject
             }
             else if (device.IsAc)
             {
-                var schema = await MijiaSpecService.GetAcSchemaAsync(device.SpecType);
-                device.AcSchema = schema;
-                if (schema is { Valid: true })
+                // 插件空调（美的等）的控制参数由插件合成的标准面板提供，不能走米家规格服务：
+                // 合成 specType 在米家云端查不到，若无条件覆盖会把本来有效的 AcSchema 冲成空，
+                // 抽屉就会误报「未获取到控制参数」。这里只补齐、不覆盖。
+                if (device.IsPluginDevice)
                 {
-                    var st = await client.GetAcStateAsync(device.TargetDid, schema);
-                    if (st != null)
-                    {
-                        device.AcMode = st.Mode;
-                        device.AcTargetTemp = st.TargetTemp;
-                        device.AcFanLevel = st.FanLevel;
-                    }
+                    if (device.AcSchema is not { Valid: true })
+                        Services.Plugins.PluginManager.Current.Midea.EnsureAcSchema(device);
                 }
                 else
                 {
-                    Log($"未获取到 {device.Name} 的空调控制参数，暂时无法下发");
+                    var schema = await MijiaSpecService.GetAcSchemaAsync(device.SpecType);
+                    device.AcSchema = schema;
+                    if (schema is { Valid: true })
+                    {
+                        var st = await client.GetAcStateAsync(device.TargetDid, schema);
+                        if (st != null)
+                        {
+                            device.AcMode = st.Mode;
+                            device.AcTargetTemp = st.TargetTemp;
+                            device.AcFanLevel = st.FanLevel;
+                        }
+                    }
+                    else
+                    {
+                        Log($"未获取到 {device.Name} 的空调控制参数，暂时无法下发");
+                    }
                 }
             }
             else if (device.IsFan)
