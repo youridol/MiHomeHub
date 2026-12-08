@@ -77,6 +77,13 @@ internal sealed class MideaAirConditioner : IDisposable
         await SendSetAsync(snapshot, ct);
     }
 
+    /// <summary>立即向设备请求一次状态（打开抽屉时用，减少等后台轮询的延迟）。</summary>
+    public async Task RequestStatusAsync(CancellationToken ct = default)
+    {
+        if (_stream is null || !_authenticated) return;
+        await SendQueryAsync(ct);
+    }
+
     private static MideaAcSet Clone(MideaAcSet s) => new()
     {
         Power = s.Power,

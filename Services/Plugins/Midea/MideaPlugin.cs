@@ -260,5 +260,6 @@ public sealed class MideaPlugin : IPlugin
         public Task SetModeAsync(int mode) => _client.SetModeAsync(mode);
         public Task SetTargetAsync(double temp) => _client.SetTargetAsync(temp);
         public Task SetFanLevelAsync(int level) => _client.SetFanAsync(PluginAcEntity.FanLevelToRaw(level));
+        public Task RequestStatusAsync() => _client.RequestStatusAsync();
     }
 }

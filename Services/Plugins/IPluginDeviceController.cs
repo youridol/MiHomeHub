@@ -18,4 +18,7 @@ public interface IPluginDeviceController
     Task SetTargetAsync(double temp);
 
     Task SetFanLevelAsync(int level);
+
+    /// <summary>立即向插件设备请求一次最新状态（打开抽屉/控制窗时用，避免等后台轮询）。</summary>
+    Task RequestStatusAsync();
 }

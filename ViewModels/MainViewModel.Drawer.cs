@@ -1725,6 +1725,17 @@ public partial class MainViewModel : ObservableObject
     /// <summary>读取灯/空调的可控属性回填抽屉，让滑杆与按钮反映设备当前真实值。</summary>
     private async Task LoadDetailAsync(MijiaDevice device)
     {
+        // 插件空调不依赖米家 client：打开抽屉立即向插件请求一次状态，
+        // 避免只能等后台轮询（约 10~30 秒）才亮出电源/温度等真实值。
+        if (device is { IsPluginDevice: true, IsAc: true, Plugin: { } pluginAc })
+        {
+            _loadingDetail = true;
+            try { await pluginAc.RequestStatusAsync(); }
+            catch (Exception ex) { Log($"读取 {device.Name} 状态失败：{ex.Message}"); }
+            finally { _loadingDetail = false; }
+            return;
+        }
+
         if (_client is not { } client) return;
         try
         {
