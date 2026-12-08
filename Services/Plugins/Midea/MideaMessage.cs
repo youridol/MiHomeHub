@@ -99,7 +99,8 @@ internal static class MideaMessage
     {
         var power = s.Power ? 1 : 0;
         var promptTone = s.PromptTone ? 0x40 : 0;
-        var mode = (s.Mode << 5) & 0xe0;
+        // 界面模式 0..4（自动/制冷/除湿/制热/送风）与美的协议模式 1..5 差 1：下发 +1
+        var mode = ((s.Mode + 1) << 5) & 0xe0;
         var temp = (int)s.TargetTemperature & 0x0f;
         if ((int)Math.Round(s.TargetTemperature * 2) % 2 != 0) temp |= 0x10;
         var fan = s.FanRaw & 0x7f;
@@ -160,7 +161,7 @@ internal static class MideaMessage
     {
         if (b.Length < 13) return;
         r["power"] = (B(b, 1) & 0x01) > 0;
-        r["mode"] = (B(b, 2) & 0xe0) >> 5;
+        r["mode"] = Math.Max(0, ((B(b, 2) & 0xe0) >> 5) - 1); // 协议 1..5 → 界面 0..4
         var target = (B(b, 2) & 0x0F) + 16.0 + ((B(b, 2) & 0x10) > 0 ? 0.5 : 0.0);
         r["target_temperature"] = target;
         r["fan_speed"] = B(b, 3) & 0x7f;
@@ -177,7 +178,7 @@ internal static class MideaMessage
         r["power"] = (B(b, 1) & 0x01) > 0;
         var target = ((B(b, 1) & 0x3E) >> 1) - 4 + 16.0 + ((B(b, 1) & 0x40) > 0 ? 0.5 : 0.0);
         r["target_temperature"] = target;
-        r["mode"] = (B(b, 2) & 0xe0) >> 5;
+        r["mode"] = Math.Max(0, ((B(b, 2) & 0xe0) >> 5) - 1); // 协议 1..5 → 界面 0..4
         r["fan_speed"] = B(b, 3) & 0x7f;
         r["swing_vertical"] = (B(b, 7) & 0x0C) > 0;
         r["swing_horizontal"] = (B(b, 7) & 0x03) > 0;
