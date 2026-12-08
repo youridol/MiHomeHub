@@ -42,6 +42,7 @@ publish/
 
 # Local runtime state: credentials, caches and probe dumps must never be committed
 auth.json
+plugins.json
 app.json
 theme.json
 devices.json
