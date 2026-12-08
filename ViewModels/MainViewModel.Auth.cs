@@ -237,7 +237,7 @@ public partial class MainViewModel : ObservableObject
             }
             else
             {
-                QrHint = "扫码超时或失败，请重试";
+                QrHint = "扫码失败：" + (_auth.LastScanError ?? "无响应");
                 ClearQrImage();
                 Log($"扫码失败：{_auth.LastScanError ?? "无响应"}");
             }

@@ -25,14 +25,20 @@ public class MijiaAuth
     private const string ServiceLoginUrl = "https://account.xiaomi.com/pass/serviceLogin?_json=true&sid=mijia&_locale=zh_CN";
     private const string LoginUrlBase = "https://account.xiaomi.com/longPolling/loginUrl";
 
-    /// <summary>扫码流程专用：需要 CookieContainer 串起 serviceLogin → lp → 回调。</summary>
+    /// <summary>
+    /// serviceLogin / loginUrl 两步专用：显式带 passport Cookie，不启用 CookieContainer。
+    /// 对齐上游 mijia-api（这两步是裸 requests.get，不建会话），避免容器里残留的
+    /// serviceToken/cUserId/空 passToken 混进后续请求。
+    /// </summary>
     private static HttpClient NewClient() => new(new HttpClientHandler
     {
         AllowAutoRedirect = false,
-        AutomaticDecompression = DecompressionMethods.GZip
+        AutomaticDecompression = DecompressionMethods.GZip,
+        UseCookies = false
     })
     {
-        // lp 是 120s 长轮询，默认 100s 超时会在等待期间被掐断
+        // 长轮询 / 回调在 WaitForScanAsync 里另建会话；这里只做两步 JSON 请求，30s 足够，
+        // 但保留 150s 不碍事。
         Timeout = TimeSpan.FromSeconds(150)
     };
 
@@ -287,8 +293,15 @@ public class MijiaAuth
         text = text.Replace("&&&START&&&", "");
         using var doc = JsonDocument.Parse(text);
         var root = doc.RootElement;
-        if (!root.TryGetProperty("location", out var locEl)) return null;
+        if (!root.TryGetProperty("location", out var locEl))
+        {
+            DesktopLog.Write($"[auth] serviceLogin 无 location: {text[..Math.Min(300, text.Length)]}");
+            return null;
+        }
         var location = locEl.GetString()!;
+        // serviceLogin 对未登录态本来就会返回 code=70016「登录验证失败」，这是正常的：
+        // 只要带回 location 就继续（上游 mijia-api 同样忽略这里的 code）。
+        DesktopLog.Write($"[auth] serviceLogin code={Text(root, "code")} location={location[..Math.Min(200, location.Length)]}");
 
         // 2) 解析 location 的 query，拼到 loginUrl
         var uri = new Uri(location);
@@ -298,16 +311,26 @@ public class MijiaAuth
         foreach (var k in qs.AllKeys)
         {
             if (k == null) continue;
-            qb.Append(Uri.EscapeDataString(k)).Append("=").Append(Uri.EscapeDataString(qs[k] ?? "")).Append("&");
+            var v = qs[k];
+            // 与上游 parse_qs 一致：空值参数不参与（serviceLogin 回带的 theme=/bizDeviceType= 是空串，
+            // 若照抄再在尾部补一份，会让同一参数出现两次）。空值统一由尾部补齐一次。
+            if (string.IsNullOrEmpty(v)) continue;
+            qb.Append(Uri.EscapeDataString(k)).Append("=").Append(Uri.EscapeDataString(v)).Append("&");
         }
         qb.Append("theme=&bizDeviceType=&_hasLogo=false&_qrsize=240&_dc=").Append(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
 
+        DesktopLog.Write($"[auth] loginUrl GET {qb}");
         var resp2 = await _http.GetAsync(qb.ToString(), ct);
         var text2 = await resp2.Content.ReadAsStringAsync(ct);
         text2 = text2.Replace("&&&START&&&", "");
+        DesktopLog.Write($"[auth] loginUrl HTTP {(int)resp2.StatusCode} body={text2[..Math.Min(400, text2.Length)]}");
         using var doc2 = JsonDocument.Parse(text2);
         var root2 = doc2.RootElement;
-        if (root2.TryGetProperty("code", out var c) && c.GetInt32() != 0) return null;
+        if (root2.TryGetProperty("code", out var c) && c.GetInt32() != 0)
+        {
+            DesktopLog.Write($"[auth] loginUrl code={c.GetInt32()} desc={Text(root2, "description")} raw={text2[..Math.Min(300, text2.Length)]}");
+            return null;
+        }
         var loginUrl = root2.GetProperty("loginUrl").GetString()!;
         var lp = root2.GetProperty("lp").GetString()!;
         return (loginUrl, lp);
@@ -323,18 +346,40 @@ public class MijiaAuth
         return el.ValueKind == JsonValueKind.String ? el.GetString() ?? "" : el.GetRawText();
     }
 
-    /// <summary>第二步：长轮询等待用户扫码（最长 120s）。成功后填充 Auth 并保存。取消登录时传入的 ct 会立刻打断。</summary>
+    /// <summary>
+    /// 第二步：长轮询等待用户扫码（最长 120s）。成功后填充 Auth 并保存。取消登录时传入的 ct 会立刻打断。
+    /// lp 与回调必须用「干净会话」：不带 serviceLogin 阶段的 passport Cookie（尤其空的 passToken），
+    /// 并且要跟随 sts 回调的 3xx 重定向，把途中下发的 serviceToken 收进 CookieContainer。
+    /// 复用扫码会话（带 passToken= 空值、且 AllowAutoRedirect=false 只停在 3xx）会让回调被判
+    /// 「登录验证失败」(code 70016) 并跳登录页。对齐上游 mijia-api：_complete_qr_login 用全新的 requests.Session()。
+    /// </summary>
     public async Task<bool> WaitForScanAsync(string lp, CancellationToken ct = default)
     {
         LastScanError = null;
         var raw = "";
-        // 复用 _http：lp 与回调都依赖第一步登录页下发的 Cookie 会话
+
+        // 全新会话：新 CookieContainer、无手工 Cookie 头、自动跟随重定向
+        var handler = new HttpClientHandler
+        {
+            AllowAutoRedirect = true,
+            AutomaticDecompression = DecompressionMethods.GZip,
+            UseCookies = true,
+            CookieContainer = new CookieContainer()
+        };
+        using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(150) };
+
         try
         {
-            var resp = await _http.GetAsync(lp, ct);
+            http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", Ua);
+            http.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Encoding", "gzip");
+            http.DefaultRequestHeaders.TryAddWithoutValidation("Content-Type", "application/x-www-form-urlencoded");
+
+            DesktopLog.Write($"[auth] lp GET {lp}");
+            var resp = await http.GetAsync(lp, ct);
             raw = await resp.Content.ReadAsStringAsync(ct);
             ct.ThrowIfCancellationRequested();
             var text = raw.Replace("&&&START&&&", "");
+            DesktopLog.Write($"[auth] lp HTTP {(int)resp.StatusCode} body={text[..Math.Min(400, text.Length)]}");
             using var doc = JsonDocument.Parse(text);
             var root = doc.RootElement;
             if (root.TryGetProperty("code", out var c) && c.GetInt32() != 0)
@@ -348,27 +393,25 @@ public class MijiaAuth
             Auth.CUserId = Text(root, "cUserId");
             Auth.PassToken = Text(root, "passToken");
 
-            // 第三步：GET location，从 Set-Cookie 里拿 serviceToken
+            // 第三步：GET location（sts 回调），跟随重定向；serviceToken 从 CookieContainer 取，响应头兜底
             var callback = Text(root, "location");
-            var cbResp = await _http.GetAsync(callback, ct);
-            if (cbResp.Headers.TryGetValues("Set-Cookie", out var cookies))
-            {
-                foreach (var setCookie in cookies)
-                {
-                    var kv = setCookie.Split(';')[0];
-                    var idx = kv.IndexOf('=');
-                    if (idx <= 0) continue;
-                    var k = kv[..idx];
-                    var v = kv[(idx + 1)..];
-                    if (k == "serviceToken") Auth.ServiceToken = v;
-                }
-            }
+            DesktopLog.Write($"[auth] callback GET {callback}");
+            var cbResp = await http.GetAsync(callback, ct);
+            var cbBody = await cbResp.Content.ReadAsStringAsync(ct);
+            DesktopLog.Write($"[auth] callback HTTP {(int)cbResp.StatusCode} body={cbBody[..Math.Min(400, cbBody.Length)]}");
+
+            Auth.ServiceToken = FindCookie(handler.CookieContainer, "serviceToken")
+                ?? ReadSetCookie(cbResp, "serviceToken")
+                ?? "";
 
             Auth.ExpireTime = DateTimeOffset.UtcNow.AddDays(30).ToUnixTimeMilliseconds();
             Save();
             if (string.IsNullOrEmpty(Auth.ServiceToken))
-                LastScanError = $"回调 {(int)cbResp.StatusCode} 未下发 serviceToken";
-            return !string.IsNullOrEmpty(Auth.ServiceToken);
+            {
+                LastScanError = $"回调 {(int)cbResp.StatusCode} 未下发 serviceToken：{cbBody[..Math.Min(200, cbBody.Length)]}";
+                return false;
+            }
+            return true;
         }
         catch (OperationCanceledException)
         {
@@ -379,7 +422,36 @@ public class MijiaAuth
         {
             var preview = raw.Length > 160 ? raw[..160] : raw;
             LastScanError = $"{ex.GetType().Name}: {ex.Message} | lp={preview}";
+            DesktopLog.Write($"[auth] lp-exc {ex.GetType().Name}: {ex.Message} | raw={preview}");
             return false;
         }
+    }
+
+    /// <summary>在 CookieContainer 里找指定名字的 Cookie（服务端可能挂在 .xiaomi.com 或 account.xiaomi.com）。</summary>
+    private static string? FindCookie(CookieContainer jar, string name)
+    {
+        foreach (var host in new[] { "https://account.xiaomi.com", "https://xiaomi.com", "https://sts.api.mijia.tech" })
+        {
+            try
+            {
+                foreach (Cookie ck in jar.GetCookies(new Uri(host)))
+                    if (ck.Name == name && !string.IsNullOrEmpty(ck.Value)) return ck.Value;
+            }
+            catch { }
+        }
+        return null;
+    }
+
+    /// <summary>从响应头 Set-Cookie 里取某个 Cookie 值（CookieContainer 未收录时兜底）。</summary>
+    private static string? ReadSetCookie(HttpResponseMessage resp, string name)
+    {
+        if (!resp.Headers.TryGetValues("Set-Cookie", out var cookies)) return null;
+        foreach (var sc in cookies)
+        {
+            var kv = sc.Split(';')[0];
+            var idx = kv.IndexOf('=');
+            if (idx > 0 && kv[..idx].Trim() == name) return kv[(idx + 1)..];
+        }
+        return null;
     }
 }
